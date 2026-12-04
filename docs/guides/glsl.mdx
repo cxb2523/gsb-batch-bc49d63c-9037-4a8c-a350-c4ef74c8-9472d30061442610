@@ -1,0 +1,34 @@
+---
+title: Raw GLSL
+description: Run the GLSL ES 3.00 stages in a WebGL 2 host.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import AdapterExample from '../components/AdapterExample.jsx';
+import source from '../../examples/src/glsl.js?raw';
+
+<AdapterExample integration="glsl" client:only="react" />
+
+## Import the stages
+
+```sh
+pnpm add crt-shader
+```
+
+```js
+import { vertex, horizontal, vertical, optics } from 'crt-shader/glsl';
+import { PRESETS } from 'crt-shader/presets';
+```
+
+The host must prepare the input, allocate intermediate targets, bind uniforms, and run `horizontal`, `vertical`, then `optics` as separate passes.
+
+Follow the [GLSL stage contract](/glsl) for dimensions, sampling and color transfer, and the [porting guide](/agents/PORTING) for resource ownership and GPU checks.
+
+## Runnable example source
+
+Relative imports refer to `examples/src/`; shader imports use the installed package.
+
+<details>
+<summary>examples/src/glsl.js</summary>
+<Code code={source} lang="js" title="examples/src/glsl.js" />
+</details>

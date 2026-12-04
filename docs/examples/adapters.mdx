@@ -1,0 +1,41 @@
+---
+title: "Adapter comparison"
+description: "Compare the core, React, Three.js, pmndrs, and R3F examples."
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AdapterExample from '../components/AdapterExample.jsx';
+
+<Tabs>
+  <TabItem label="Core">
+    <AdapterExample integration="vanilla" client:only="react" />
+
+    [Core and image API](/images) · [Runnable source](https://github.com/OutThisLife/crt-shader/blob/main/examples/src/vanilla.js)
+  </TabItem>
+  <TabItem label="React">
+    <AdapterExample integration="react" client:only="react" />
+
+    [React guide](/guides/react) · [Runnable source](https://github.com/OutThisLife/crt-shader/blob/main/examples/src/react.js)
+  </TabItem>
+  <TabItem label="Three.js">
+    <AdapterExample integration="three" client:only="react" />
+
+    [Three.js guide](/guides/three) · [Runnable source](https://github.com/OutThisLife/crt-shader/blob/main/examples/src/three.js)
+  </TabItem>
+  <TabItem label="pmndrs">
+    <AdapterExample integration="postprocessing" client:only="react" />
+
+    [pmndrs guide](/guides/postprocessing) · [Runnable source](https://github.com/OutThisLife/crt-shader/blob/main/examples/src/postprocessing.js)
+  </TabItem>
+  <TabItem label="R3F">
+    <AdapterExample integration="r3f" client:only="react" />
+
+    [R3F guide](/guides/r3f) · [Runnable source](https://github.com/OutThisLife/crt-shader/blob/main/examples/src/r3f.js)
+  </TabItem>
+</Tabs>
+
+## Image preparation
+
+Core and React read the 64 × 48 image directly. Scene adapters render at 384 × 288, then reduce to 64 × 48 before applying CRT. That filtering can change colors even when the final dimensions match.
+
+[Scene settings](/scenes) cover input resolution and color handling. [Options](/options) lists presets and overrides.

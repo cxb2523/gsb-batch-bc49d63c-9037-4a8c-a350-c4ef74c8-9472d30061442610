@@ -1,0 +1,21 @@
+---
+title: "React images"
+description: "Render an image with CRTImage in an existing React app."
+---
+
+import Quickstart from '../components/Quickstart.astro';
+
+<span id="runnable-example-source" />
+<Quickstart integration="react" />
+
+## Photos: choose reduction explicitly
+
+Replace `src` with your photo URL and add `inputMode="photo" inputResolution={96} preset="photoSoft"`. The resolution sets the prepared image's longest edge; the preset only changes the effect. Remote images need CORS permission.
+
+## Updates and ownership
+
+Change settings through props, such as `exposure={1.05}`. Increment `sourceVersion` when you redraw a supplied canvas. Sizing props use CSS pixels; `dpr` controls framebuffer scale.
+
+`CRTImage` supports React 18.3.1 and 19. Keep React and React DOM on matching versions. Rendering runs in client effects; the component releases its shared-runtime lease on unmount.
+
+[React image API](/images#react) · [Options and presets](/options)

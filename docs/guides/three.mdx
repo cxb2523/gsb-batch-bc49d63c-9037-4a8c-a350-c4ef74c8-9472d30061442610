@@ -1,0 +1,21 @@
+---
+title: "Native Three.js"
+description: "Render a scene through OutputPass and CRTPass."
+---
+
+import Quickstart from '../components/Quickstart.astro';
+
+<span id="runnable-example-source" />
+<Quickstart integration="three" />
+
+## Keep the color pipeline in order
+
+Native Three uses `RenderPass`, then `OutputPass`, then `CRTPass` from `crt-shader/three`. CRT expects display-encoded input and must stay last. Reuse your scene's renderer; the pass does not create a second WebGL context.
+
+For animation, call `composer.render(delta)` in your render loop. On resize, update the camera aspect and projection matrix, then resize both renderer and composer.
+
+## Input resolution is not effect strength
+
+`inputResolution: 'auto'` chooses a reduced input size. To retain native resolution, use a number at least as large as the incoming buffer's longest edge and update it after resize or DPR changes. `mode: 'pixelated'` shows prepared input; `mode: 'original'` bypasses the effect without disabling the terminal pass.
+
+[Scene API](/scenes) · [Options and presets](/options)
