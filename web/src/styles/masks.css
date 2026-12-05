@@ -1,0 +1,305 @@
+/* Dodge-and-burn panel and stage overlay (web/src/ui/masks.ts).
+   Tokens only — no literal colours except the mask wash, which is the one
+   place a specific hue carries meaning: the translucent red every darkroom
+   program paints a mask in. Every selector is prefixed lui-masks- so this
+   file cannot restyle another module's controls. */
+
+.lui-masks .lui-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-sp-3);
+}
+
+.lui-masks-intro {
+  font-size: var(--lum-fs-xs);
+  line-height: 1.45;
+  color: var(--lum-text-faint);
+  border-left: 2px solid var(--lum-border-strong);
+  padding-left: var(--lum-sp-2);
+}
+
+/* -- add row --------------------------------------------------------------- */
+
+.lui-masks-add {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-1);
+  flex-wrap: wrap;
+}
+
+.lui-masks-add-label {
+  font-size: var(--lum-fs-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--lum-ls-caps);
+  color: var(--lum-text-faint);
+  margin-right: var(--lum-sp-1);
+}
+
+.lui-masks-add-btn {
+  flex: 1 1 auto;
+  padding: 5px var(--lum-sp-2);
+  background: var(--lum-bg-2);
+  color: var(--lum-text-dim);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius-s);
+  font: inherit;
+  font-size: var(--lum-fs-xs);
+  cursor: pointer;
+  transition: background var(--lum-dur-1) var(--lum-ease),
+    color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-masks-add-btn:hover {
+  background: var(--lum-bg-3);
+  color: var(--lum-text);
+}
+
+/* -- the stack ------------------------------------------------------------- */
+
+.lui-masks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lui-masks-empty {
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-faint);
+  padding: var(--lum-sp-2) 0;
+}
+
+.lui-masks-row {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-1);
+  padding: 4px var(--lum-sp-1);
+  border: 1px solid transparent;
+  border-radius: var(--lum-radius-s);
+  cursor: pointer;
+  font-size: var(--lum-fs-s);
+}
+
+.lui-masks-row:hover {
+  background: var(--lum-bg-2);
+}
+
+.lui-masks-row.lui-active {
+  background: var(--lum-bg-3);
+  border-color: var(--lum-accent-dim);
+}
+
+/* Past the eighth enabled adjustment the print cannot take any more, and the
+   row says so rather than pretending to work. */
+.lui-masks-over {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.lui-masks-name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lum-text);
+}
+
+.lui-masks-kind-tag {
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-faint);
+  flex: 0 0 auto;
+}
+
+/* The exposure of each adjustment, in stops, on its row: the sheet of paper
+   at a glance. */
+.lui-masks-ev {
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-accent);
+  min-width: 34px;
+  text-align: right;
+  flex: 0 0 auto;
+}
+
+.lui-masks-eye,
+.lui-masks-mini {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  border-radius: var(--lum-radius-s);
+  color: var(--lum-text-dim);
+  font: inherit;
+  font-size: var(--lum-fs-xs);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lui-masks-eye:hover,
+.lui-masks-mini:hover:not(:disabled) {
+  background: var(--lum-bg-1);
+  color: var(--lum-text);
+}
+
+.lui-masks-eye.lui-off {
+  color: var(--lum-text-faint);
+}
+
+.lui-masks-mini:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.lui-masks-del:hover {
+  color: var(--lum-danger);
+}
+
+/* -- editor ---------------------------------------------------------------- */
+
+.lui-masks-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-sp-3);
+  padding-top: var(--lum-sp-2);
+  border-top: 1px solid var(--lum-hairline);
+}
+
+.lui-masks-shape,
+.lui-masks-adjust {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-sp-2);
+}
+
+.lui-masks-kind {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-sp-2);
+}
+
+.lui-masks-note {
+  font-size: var(--lum-fs-xs);
+  line-height: 1.45;
+  color: var(--lum-text-faint);
+}
+
+.lui-masks-toggles {
+  display: flex;
+  gap: var(--lum-sp-2);
+}
+
+.lui-masks-toggle {
+  flex: 1 1 0;
+  padding: 5px var(--lum-sp-2);
+  background: var(--lum-bg-2);
+  color: var(--lum-text-dim);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius-s);
+  font: inherit;
+  font-size: var(--lum-fs-xs);
+  cursor: pointer;
+}
+
+.lui-masks-toggle:hover {
+  background: var(--lum-bg-3);
+  color: var(--lum-text);
+}
+
+.lui-masks-toggle.lui-active {
+  background: var(--lum-accent-glow);
+  border-color: var(--lum-accent-dim);
+  color: var(--lum-accent);
+}
+
+/* -- stage overlay --------------------------------------------------------- */
+
+/* Matches the crop overlay: the box the GPU renders into, so overlay
+   coordinates and rendered pixels stay in step. */
+.lui-masks-overlay {
+  position: absolute;
+  inset: var(--lum-stage-inset);
+  z-index: 9;
+  touch-action: none;
+}
+
+.lui-masks-painting {
+  cursor: crosshair;
+}
+
+.lui-masks-cover {
+  position: absolute;
+  pointer-events: none;
+  /* The coverage bitmap is deliberately low resolution — it is a wash over the
+     print, not the mask itself — so let the browser smooth it. */
+  image-rendering: auto;
+}
+
+.lui-masks-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lui-masks-outline {
+  fill: none;
+  stroke: rgba(255, 250, 240, 0.85);
+  stroke-width: 1;
+}
+
+.lui-masks-axis {
+  stroke: rgba(255, 250, 240, 0.4);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+/* The gradient's two lines read differently: nothing happens at the first,
+   the full adjustment applies from the second on. */
+.lui-masks-line-start {
+  stroke-dasharray: 5 4;
+}
+
+.lui-masks-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--lum-text);
+  box-shadow: 0 0 0 1px rgba(4, 3, 2, 0.6);
+  cursor: grab;
+}
+
+.lui-masks-handle:hover {
+  background: var(--lum-accent);
+}
+
+.lui-masks-h-move {
+  cursor: move;
+}
+
+.lui-masks-h-x {
+  cursor: ew-resize;
+}
+
+.lui-masks-h-y {
+  cursor: ns-resize;
+}
+
+.lui-masks-h-mid {
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  cursor: move;
+}
+
+.lui-masks-h-rot {
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  background: var(--lum-accent);
+  cursor: grab;
+}

@@ -1,0 +1,86 @@
+/* lumiere design tokens — single source of design values (contract section 12).
+   Darkroom theme: near-black greyscale warmed a few degrees toward the amber
+   safelight, one amber accent. Modules reference vars, never literal colors.
+   Token NAMES are frozen; values may evolve, additions are welcome. */
+:root {
+  /* surfaces, darkest to lightest */
+  --lum-bg-0: #0b0a09;        /* app background */
+  --lum-bg-1: #12110f;        /* panels */
+  --lum-bg-2: #191815;        /* raised surfaces, inputs */
+  --lum-bg-3: #22201c;        /* hover surfaces */
+  --lum-stage: #070606;       /* image stage behind photo */
+  --lum-border: #26241f;
+  --lum-border-strong: #38352e;
+
+  /* hairlines and surface modelling (new in v0.3) */
+  --lum-hairline: rgba(255, 250, 240, 0.07);        /* 1px separators on dark */
+  --lum-highlight: rgba(255, 250, 240, 0.045);      /* inset top-highlight */
+  --lum-shadow-pop: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 28px rgba(0, 0, 0, 0.55);
+  --lum-shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --lum-shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.45), 0 12px 24px rgba(0, 0, 0, 0.5);
+
+  /* focus + scrollbars (v0.4): one ring, one scrollbar, everywhere */
+  --lum-ring: rgba(232, 163, 61, 0.9);
+  --lum-scrollbar: rgba(255, 250, 240, 0.2);
+  --lum-scrollbar-hover: rgba(255, 250, 240, 0.34);
+  --lum-scrollbar-w: 10px;
+
+  --lum-text: #ddd9d2;
+  --lum-text-dim: #96928a;
+  --lum-text-faint: #605c54;
+
+  --lum-accent: #e8a33d;      /* safelight amber — active states, primary action */
+  --lum-accent-dim: #96692a;
+  --lum-accent-glow: rgba(232, 163, 61, 0.18);      /* new: soft amber halos */
+  --lum-danger: #d05548;      /* destructive, clipped highlights warning */
+  --lum-info: #5b8fa3;        /* rare secondary accent, clipped shadows warning */
+
+  --lum-font: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text',
+    'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --lum-font-mono: 'SF Mono', ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+  --lum-fs-xs: 10.5px; --lum-fs-s: 11.5px; --lum-fs-m: 13px; --lum-fs-l: 15px;
+  --lum-ls-caps: 0.11em;      /* new: letterspacing for small-caps labels */
+
+  /* 8px grid */
+  --lum-sp-1: 4px; --lum-sp-2: 8px; --lum-sp-3: 12px; --lum-sp-4: 16px; --lum-sp-5: 24px;
+  --lum-sp-6: 32px;           /* new */
+  --lum-radius: 6px; --lum-radius-s: 4px;
+  --lum-radius-l: 10px;       /* new: dialogs, popovers */
+
+  /* motion (new): fast for hover states, slow for structural reveals */
+  --lum-ease: cubic-bezier(0.25, 0.6, 0.35, 1);
+  --lum-dur-1: 130ms;
+  --lum-dur-2: 180ms;
+
+  --lum-rail-w: 240px;        /* left film/preset rail */
+  --lum-panel-w: 312px;       /* right control panels */
+  --lum-topbar-h: 48px;
+  --lum-stage-inset: 18px;    /* air between the print and the tool columns */
+  --lum-card-min: 268px;      /* library tile minimum track width */
+}
+
+@media (max-width: 1380px) {
+  :root {
+    --lum-panel-w: 288px;
+    --lum-stage-inset: 12px;
+    --lum-card-min: 236px;
+  }
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  /* the page itself never scrolls and never rubber-bands (native feel) */
+  overscroll-behavior: none;
+}
+body {
+  background: var(--lum-bg-0);
+  color: var(--lum-text);
+  font-family: var(--lum-font);
+  font-size: var(--lum-fs-m);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+  cursor: default;
+}

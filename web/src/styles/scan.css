@@ -1,0 +1,81 @@
+/* Scan section (web/src/ui/scan.ts). Tokens only — no literal colors.
+   Classes are all prefixed lui-scan- so they cannot collide with another
+   module's panel styling. */
+
+.lui-scan .lui-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-sp-3);
+}
+
+.lui-scan-intro {
+  font-size: var(--lum-fs-xs);
+  line-height: 1.45;
+  color: var(--lum-text-faint);
+  border-left: 2px solid var(--lum-border-strong);
+  padding-left: var(--lum-sp-2);
+}
+
+.lui-scan-row {
+  display: flex;
+  gap: var(--lum-sp-2);
+  align-items: center;
+}
+
+/* .lui-btn-wide is width:100% + a top margin for a standalone button; inside
+   this row it shares the line with Reset instead. */
+.lui-scan-row .lui-btn-wide {
+  flex: 1 1 auto;
+  width: auto;
+  margin-top: 0;
+}
+
+.lui-scan-row .lui-btn-small {
+  flex: 0 0 auto;
+}
+
+/* The measured base densities: monospace so the three numbers line up and a
+   change between two scans is readable at a glance. */
+.lui-scan-readout {
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  letter-spacing: 0;
+  color: var(--lum-text-dim);
+  background: var(--lum-bg-2);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius-s);
+  padding: var(--lum-sp-2);
+  overflow-wrap: anywhere;
+}
+
+/* Low confidence is information, not an error: dim amber, never red. */
+.lui-scan-readout.lui-scan-weak {
+  color: var(--lum-accent);
+  border-color: var(--lum-accent-dim);
+  background: var(--lum-accent-glow);
+}
+
+.lui-scan-hint,
+.lui-scan-status {
+  font-size: var(--lum-fs-xs);
+  line-height: 1.45;
+  color: var(--lum-text-faint);
+}
+
+.lui-scan-status:empty {
+  display: none;
+}
+
+/* Nothing to act on until the app hands over the decoded pixels. */
+.lui-scan-idle .lui-scan-readout {
+  opacity: 0.55;
+}
+
+/* The primary action reuses the design system's accent button (ui.css); the
+   only addition here is a visibly inert disabled state, because this button
+   is disabled until a photo is open. */
+.lui-scan .lui-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  filter: none;
+}

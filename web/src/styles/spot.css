@@ -1,0 +1,252 @@
+/* Spotting section and on-stage tool (web/src/ui/spot.ts). Tokens only — no
+   literal colors. Every class is prefixed lui-spot- so it cannot collide with
+   another module's panel or overlay styling. */
+
+.lui-spot .lui-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-sp-3);
+}
+
+.lui-spot-intro {
+  font-size: var(--lum-fs-xs);
+  line-height: 1.45;
+  color: var(--lum-text-faint);
+  border-left: 2px solid var(--lum-border-strong);
+  padding-left: var(--lum-sp-2);
+}
+
+.lui-spot-row {
+  display: flex;
+  gap: var(--lum-sp-2);
+  align-items: center;
+}
+
+/* .lui-btn-wide is width:100% with a standalone top margin; on this row it
+   shares the line with the markers toggle instead. */
+.lui-spot-row .lui-btn-wide {
+  flex: 1 1 auto;
+  width: auto;
+  margin-top: 0;
+}
+
+.lui-spot-row .lui-btn-small {
+  flex: 0 0 auto;
+}
+
+.lui-spot-hint {
+  font-size: var(--lum-fs-xs);
+  line-height: 1.45;
+  color: var(--lum-text-faint);
+}
+
+/* -- the list of marks ---------------------------------------------------- */
+
+.lui-spot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 210px;
+  overflow-y: auto;
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius-s);
+  background: var(--lum-bg-2);
+  padding: 2px;
+}
+
+.lui-spot-empty {
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-faint);
+  padding: var(--lum-sp-2);
+}
+
+.lui-spot-item {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-2);
+  padding: var(--lum-sp-1) var(--lum-sp-2);
+  border-radius: var(--lum-radius-s);
+  cursor: pointer;
+  transition: background var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-spot-item:hover,
+.lui-spot-item.lui-hover {
+  background: var(--lum-bg-3);
+}
+
+.lui-spot-item.lui-sel {
+  background: var(--lum-accent-glow);
+  box-shadow: inset 0 0 0 1px var(--lum-accent-dim);
+}
+
+.lui-spot-idx {
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-faint);
+  min-width: 1.6em;
+  text-align: right;
+}
+
+/* The method is the operation, and the two are not the same operation: heal
+   carries the accent, clone stays neutral. */
+.lui-spot-kind {
+  font-size: var(--lum-fs-xs);
+  letter-spacing: var(--lum-ls-caps);
+  text-transform: uppercase;
+  color: var(--lum-text-faint);
+  border: 1px solid var(--lum-border-strong);
+  border-radius: var(--lum-radius-s);
+  padding: 0 4px;
+  line-height: 1.5;
+}
+
+.lui-spot-kind.lui-heal {
+  color: var(--lum-accent);
+  border-color: var(--lum-accent-dim);
+}
+
+.lui-spot-size {
+  flex: 1 1 auto;
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lui-spot-del {
+  flex: 0 0 auto;
+  opacity: 0;
+  transition: opacity var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-spot-item:hover .lui-spot-del,
+.lui-spot-item.lui-sel .lui-spot-del,
+.lui-spot-del:focus-visible {
+  opacity: 1;
+}
+
+.lui-spot-del:hover {
+  color: var(--lum-danger);
+}
+
+.lui-spot-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-2);
+}
+
+/* What spotting costs per render, stated as the area it actually touches. */
+.lui-spot-work {
+  flex: 1 1 auto;
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-faint);
+  line-height: 1.35;
+}
+
+.lui-spot-foot .lui-btn-small {
+  flex: 0 0 auto;
+}
+
+/* -- the on-stage overlay ------------------------------------------------- */
+
+.lui-spot-overlay {
+  position: absolute;
+  inset: var(--lum-stage-inset);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Only the live tool takes the pointer: with the tool put away the markers are
+   an annotation, and clicks belong to the stage's own zoom and pan. */
+.lui-spot-overlay.lui-spot-live {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+
+.lui-spot-overlay.lui-spot-live.lui-spot-onhandle {
+  cursor: grab;
+}
+
+.lui-spot-svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+/* The target: where the dust is. Dashed, because it marks damage. */
+.lui-spot-target {
+  fill: none;
+  stroke: var(--lum-accent);
+  stroke-width: 1.25;
+  stroke-dasharray: 3 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The source: where the replacement came from. Solid and quieter — it is a
+   statement of fact, not a call for attention. */
+.lui-spot-src {
+  fill: none;
+  stroke: var(--lum-info);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.85;
+}
+
+.lui-spot-link {
+  stroke: var(--lum-info);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  opacity: 0.5;
+}
+
+/* A clone is not a heal: its target carries a filled core so the two read
+   apart at a glance on the print. */
+.lui-spot-clone {
+  fill: var(--lum-accent-glow);
+  stroke: var(--lum-accent-dim);
+  stroke-width: 1;
+}
+
+.lui-spot-mark.lui-hover {
+  opacity: 1;
+}
+
+.lui-spot-target.lui-hover,
+.lui-spot-src.lui-hover {
+  stroke-width: 1.75;
+}
+
+.lui-spot-target.lui-sel {
+  stroke-width: 2;
+  stroke-dasharray: none;
+}
+
+.lui-spot-src.lui-sel {
+  stroke-width: 2;
+  opacity: 1;
+}
+
+.lui-spot-link.lui-sel {
+  opacity: 0.9;
+  stroke-dasharray: none;
+}
+
+/* The brush that the next click will place. */
+.lui-spot-brush {
+  fill: none;
+  stroke: var(--lum-text-dim);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lui-spot-item,
+  .lui-spot-del {
+    transition: none;
+  }
+}

@@ -1,0 +1,356 @@
+/* Cull mode (docs/product.md finding 3, ui/cull.ts).
+   A full-bleed dark stage with two thin bands of chrome. Every value comes
+   from tokens.css; every selector is prefixed .lcull- so nothing here can
+   restyle another module's buttons or stars. */
+
+.lcull-root {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: var(--lum-stage);
+  color: var(--lum-text);
+  font-family: var(--lum-font);
+  outline: none;
+  user-select: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* head band: filename, badges, frame counter                          */
+/* ------------------------------------------------------------------ */
+
+.lcull-hud {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-3);
+  height: 44px;
+  flex: 0 0 44px;
+  padding: 0 var(--lum-sp-4);
+  background: color-mix(in srgb, var(--lum-bg-0) 82%, transparent);
+  border-bottom: 1px solid var(--lum-hairline);
+}
+
+.lcull-name {
+  font-size: var(--lum-fs-m);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 46vw;
+}
+
+.lcull-hud-spacer { flex: 1 1 auto; }
+
+.lcull-counter {
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-dim);
+  white-space: nowrap;
+}
+
+.lcull-badges {
+  display: flex;
+  gap: var(--lum-sp-1);
+  flex: 0 0 auto;
+}
+
+.lcull-badge {
+  font-size: var(--lum-fs-xs);
+  letter-spacing: var(--lum-ls-caps);
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: var(--lum-radius-s);
+  border: 1px solid var(--lum-border-strong);
+  color: var(--lum-text-dim);
+  white-space: nowrap;
+}
+
+.lcull-offline {
+  color: var(--lum-danger);
+  border-color: color-mix(in srgb, var(--lum-danger) 55%, transparent);
+}
+
+.lcull-variant {
+  color: var(--lum-accent);
+  border-color: var(--lum-accent-dim);
+}
+
+/* ------------------------------------------------------------------ */
+/* stage                                                               */
+/* ------------------------------------------------------------------ */
+
+.lcull-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.lcull-panes {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: var(--lum-sp-2);
+  padding: var(--lum-sp-3);
+}
+
+.lcull-pane {
+  flex: 1 1 50%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-sp-2);
+}
+
+.lcull-frame {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The frame is shown whole, never cropped: culling is judging the picture. */
+.lcull-img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  /* The catalog thumbnail is upscaled to the stage; a soft filter reads as a
+     photograph rather than as visible nearest-neighbour blocks. */
+  image-rendering: auto;
+  box-shadow: var(--lum-shadow-pop);
+  background: var(--lum-bg-0);
+}
+
+.lcull-rejected .lcull-img {
+  opacity: 0.42;
+  filter: saturate(0.35);
+}
+
+.lcull-missing {
+  position: absolute;
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-faint);
+  letter-spacing: var(--lum-ls-caps);
+  text-transform: uppercase;
+}
+
+.lcull-pane-label {
+  flex: 0 0 auto;
+  text-align: center;
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-bottom: 2px;
+  border-bottom: 2px solid transparent;
+}
+
+.lcull-pane-active .lcull-pane-label {
+  color: var(--lum-accent);
+  border-bottom-color: var(--lum-accent);
+}
+
+/* ------------------------------------------------------------------ */
+/* 1:1 focus loupe                                                     */
+/* ------------------------------------------------------------------ */
+
+.lcull-loupe {
+  position: absolute;
+  right: var(--lum-sp-4);
+  bottom: var(--lum-sp-4);
+  width: 460px;
+  max-width: 46vw;
+  background: var(--lum-bg-0);
+  border: 1px solid var(--lum-border-strong);
+  border-radius: var(--lum-radius);
+  box-shadow: var(--lum-shadow-lift);
+  overflow: hidden;
+}
+
+.lcull-loupe-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--lum-bg-1);
+}
+
+.lcull-loupe-badge {
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-dim);
+  padding: var(--lum-sp-1) var(--lum-sp-2);
+  border-top: 1px solid var(--lum-hairline);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The honest line: what is being shown while a full decode is in flight, or
+   why the loupe is not at 1:1. */
+.lcull-loupe-status {
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-accent);
+  padding: 0 var(--lum-sp-2) var(--lum-sp-1);
+}
+
+/* ------------------------------------------------------------------ */
+/* foot band: rating, flags, capture line, key hints                   */
+/* ------------------------------------------------------------------ */
+
+.lcull-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-3);
+  flex: 0 0 auto;
+  min-height: 52px;
+  padding: var(--lum-sp-2) var(--lum-sp-4);
+  background: color-mix(in srgb, var(--lum-bg-0) 82%, transparent);
+  border-top: 1px solid var(--lum-hairline);
+}
+
+.lcull-foot-spacer { flex: 1 1 auto; }
+
+.lcull-stars {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.lcull-star {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 0 2px;
+  margin: 0;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--lum-text-faint);
+  opacity: 0.5;
+  cursor: pointer;
+  transition: color var(--lum-dur-1) var(--lum-ease), opacity var(--lum-dur-1) var(--lum-ease);
+}
+
+.lcull-stars:hover .lcull-star { opacity: 1; }
+
+.lcull-star.lcull-on {
+  color: var(--lum-accent);
+  opacity: 1;
+}
+
+.lcull-stars .lcull-star:hover,
+.lcull-stars .lcull-star:has(~ .lcull-star:hover) {
+  color: var(--lum-accent);
+}
+
+.lcull-flags {
+  display: inline-flex;
+  gap: var(--lum-sp-1);
+  flex: 0 0 auto;
+}
+
+.lcull-flag {
+  appearance: none;
+  font: inherit;
+  font-size: var(--lum-fs-s);
+  padding: 3px 10px;
+  border-radius: var(--lum-radius-s);
+  border: 1px solid var(--lum-border-strong);
+  background: var(--lum-bg-2);
+  color: var(--lum-text-dim);
+  cursor: pointer;
+  transition: background var(--lum-dur-1) var(--lum-ease), color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lcull-flag:hover { background: var(--lum-bg-3); color: var(--lum-text); }
+
+.lcull-flag-pick.lcull-active {
+  background: color-mix(in srgb, var(--lum-accent) 22%, var(--lum-bg-2));
+  border-color: var(--lum-accent-dim);
+  color: var(--lum-accent);
+}
+
+.lcull-flag-reject.lcull-active {
+  background: color-mix(in srgb, var(--lum-danger) 22%, var(--lum-bg-2));
+  border-color: color-mix(in srgb, var(--lum-danger) 55%, transparent);
+  color: var(--lum-danger);
+}
+
+.lcull-flag-none.lcull-active { color: var(--lum-text); }
+
+.lcull-meta {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.lcull-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lum-sp-1) var(--lum-sp-3);
+  justify-content: flex-end;
+  flex: 0 1 auto;
+}
+
+.lcull-hint-pair {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.lcull-key {
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text);
+  background: var(--lum-bg-2);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius-s);
+  padding: 1px 5px;
+}
+
+.lcull-key-desc {
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-faint);
+}
+
+@media (max-width: 1180px) {
+  .lcull-hint { display: none; }
+}
+
+/* ------------------------------------------------------------------ */
+/* empty state                                                         */
+/* ------------------------------------------------------------------ */
+
+.lcull-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lum-sp-2);
+  pointer-events: none;
+}
+
+.lcull-empty-title {
+  font-size: var(--lum-fs-l);
+  color: var(--lum-text);
+}
+
+.lcull-empty-sub {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-dim);
+}

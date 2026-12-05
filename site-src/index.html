@@ -1,0 +1,965 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumière — a darkroom in the browser</title>
+<meta name="description" content="Open a RAW file, choose the film it was shot on, develop it in the developer and at the temperature you would have used, print it on a graded paper, tone it, and dodge and burn in stops. Lumière also develops scanned negatives. Everything runs in the browser.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://datanoisetv.github.io/lumiere/">
+
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://datanoisetv.github.io/lumiere/">
+<meta property="og:site_name" content="Lumière">
+<meta property="og:title" content="Lumière — a darkroom in the browser">
+<meta property="og:description" content="Choose the film, choose the developer, print it on graded paper, tone it, dodge and burn in stops — and develop your scanned negatives through the curves of the stock they were shot on. Runs entirely in the browser: no account, no upload.">
+<meta property="og:image" content="https://datanoisetv.github.io/lumiere/images/showcase.webp">
+<meta property="og:image:type" content="image/webp">
+<meta property="og:image:width" content="1576">
+<meta property="og:image:height" content="890">
+<meta property="og:image:alt" content="Twelve renders from Lumière: the same photographs through Portra 400, Velvia 50, Tri-X 400, CineStill 800T, a cross-process, a bleach bypass, expired Gold 200 and a selenium-toned print.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lumière — a darkroom in the browser">
+<meta name="twitter:description" content="Choose the film, the developer, the paper and the toner. Develop your scanned negatives too. Runs entirely in the browser: no account, no upload.">
+<meta name="twitter:image" content="https://datanoisetv.github.io/lumiere/images/showcase.webp">
+
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="mark" href="#top">Lumière</a>
+    <nav class="topnav" aria-label="Sections">
+      <a class="topnav-link" href="#film">Film</a>
+      <a class="topnav-link" href="#print">Printing</a>
+      <a class="topnav-link" href="#evidence">Evidence</a>
+      <a class="topnav-link" href="#build">Source</a>
+      <a class="btn btn-primary btn-small" href="app/">Go to Lumière</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ------------------------------------------------------------- hero -->
+<section class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div class="hero-text">
+        <h1 class="wordmark">Lumière</h1>
+        <p class="hero-lede">
+          A darkroom in the browser. Open a photograph, choose the film it was
+          shot on, develop it in the developer and at the temperature you would
+          have used, print it on a graded paper, tone the print, and dodge and
+          burn in stops.
+        </p>
+        <p class="hero-sub">
+          It develops your scanned negatives too, inverting them through the
+          curves of the stock they were actually shot on.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="app/">Go to Lumière</a>
+          <a class="btn btn-ghost" href="#film">See what it does</a>
+        </div>
+
+        <p class="hero-note">
+          Free, and free software. Bring your own RAW files — there is nothing to
+          sign up for and nothing to upload.
+        </p>
+      </div>
+
+      <figure class="shot hero-shot">
+        <a href="images/film-cinestill-800t.webp">
+          <img src="images/film-cinestill-800t.webp" width="800" height="533"
+               alt="A wet city street at night rendered through CineStill 800T: headlights, street lamps and a lit billboard, each carrying a warm halo, reflected in the road.">
+        </a>
+        <figcaption>
+          CineStill 800T. The halo around every light is halation — light that
+          passed through the emulsion, reflected off the film base and came back
+          to expose it a second time. CineStill has no antihalation layer, which
+          is why it does this and Portra does not. Halation is at 1.5× the
+          stock's own strength in this render so it survives being shrunk to fit
+          here.
+        </figcaption>
+      </figure>
+
+      <div class="plate">
+        <span class="plate-label">Where your photographs go</span>
+        <p>
+          Nowhere. Everything happens on your own machine, inside the browser:
+          no account, no cloud, and no network call anywhere in the application.
+          Your photographs and your edits never leave it.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------- band -->
+<section class="section band">
+  <div class="wrap">
+    <figure class="shot reveal">
+      <a href="images/showcase.webp">
+        <img src="images/showcase.webp" width="1576" height="902"
+             alt="A grid of twelve labelled renders from Lumière: a portrait of a woman in a red dress leaning on a pale blue 1965 Mustang, shown with no film and then through Portra 400, Velvia 50 and Tri-X 400; a wet night street through CineStill 800T and as cross-processed Ektachrome E100; a mountain lake through Ektar 100 and through Superia 400 with bleach bypass; dry grass through Gold 200 expired ten years warm and through T-Max P3200; the same model seen through the window of a black car through Tri-X 400 pushed two stops in Rodinal 1+50; and a cyclist crossing a street as a selenium-toned HP5 Plus print.">
+      </a>
+      <figcaption>
+        Six photographs, twelve renders, straight out of the application. Every
+        tile names the stock and the process behind it: the film, the age of the
+        film, a push, a cross-process, a bleach bypass and a toned print are all
+        the same room with different decisions taken in it. Two of the source
+        frames are used with the photographer's permission and four are
+        public-domain RAW files; the settings behind each tile are written
+        down in the
+        <a href="https://github.com/DatanoiseTV/lumiere/blob/master/docs/images/CREDITS.md">image credits</a>.
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- --------------------------------------------------------- your files -->
+<section class="section section-tight">
+  <div class="wrap">
+    <div class="chapter reveal">
+      <div class="rail">
+        <p class="eyebrow">Your files</p>
+      </div>
+      <div class="prose">
+        <h2>It opens what came out of the camera</h2>
+        <p>
+          Canon CR2 and CR3 including the lossy CRAW variant, Nikon NEF, and
+          Adobe DNG including Apple ProRAW are opened and checked against real
+          files from real cameras. Sony ARW and Fujifilm RAF open through the
+          same decoder, but no test covers them, so they are not claimed as
+          verified. TIFF and JPEG scans go into the scanning path.
+        </p>
+        <p>
+          The first time you open a frame you get a photograph, not a flat grey
+          slab waiting to be worked on: the automatic tone runs once, as a single
+          undo step you can take back. From there every control redraws the whole
+          frame while you drag it.
+        </p>
+      </div>
+    </div>
+
+    <figure class="shot reveal">
+      <a href="images/develop.webp">
+        <img src="images/develop.webp" width="1400" height="875" loading="lazy"
+             alt="The Lumière develop view: the film shelf on the left showing the open photograph rendered through each stock, the photograph on the stage in the middle, and the Film, Light, White balance and Colour panels with a live histogram on the right.">
+      </a>
+      <figcaption>
+        The film shelf on the left, the photograph in the middle, the panels on
+        the right. Each panel opens with the handful of controls that matter and
+        expands to the full set when you want it. Every control explains what
+        it does in physical terms in its own help popover, instead of sending
+        you to a manual.
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------- film -->
+<section class="section" id="film">
+  <div class="wrap">
+    <div class="chapter reveal">
+      <div class="rail">
+        <p class="eyebrow">The film</p>
+        <p class="rail-note">17 stocks<br>grain<br>halation<br>expiry</p>
+      </div>
+      <div class="prose">
+        <h2>Seventeen stocks, each with its own curves</h2>
+        <p>
+          Portra 400 and 160, Ektar 100, Gold 200, Superia X-TRA 400,
+          CineStill 800T, Velvia 50, Provia 100F, Ektachrome E100,
+          Kodachrome 64, Tri-X 400, HP5 Plus 400, FP4 Plus 125, Pan F Plus 50,
+          Delta 3200, T-Max P3200 and Neopan 100 Acros.
+        </p>
+        <p>
+          A stock here is not a colour preset. It is the density-against-log-exposure
+          curves the manufacturer publishes, one per layer, with that stock's own
+          toe, straight section and shoulder; its spectral response, which is why
+          a red bird and a green leaf do not land where a luminance conversion
+          would put them on black-and-white film; its grain; and its halation.
+          Change the film and all of that changes together, because it is one
+          piece of film and not a stack of sliders.
+        </p>
+
+        <div class="tiles">
+          <figure class="tile">
+            <a href="images/film-clean.webp"><img src="images/film-clean.webp" width="800" height="533" loading="lazy" alt="A woman in a red dress leaning on the bonnet of a pale blue 1965 Mustang, developed from RAW with no film simulation."></a>
+            <figcaption>No film — RAW develop</figcaption>
+          </figure>
+          <figure class="tile">
+            <a href="images/film-portra-400.webp"><img src="images/film-portra-400.webp" width="800" height="533" loading="lazy" alt="The same portrait rendered through Kodak Portra 400: lower contrast, warmer, with softer highlight roll-off on the skin."></a>
+            <figcaption>Kodak Portra 400</figcaption>
+          </figure>
+          <figure class="tile">
+            <a href="images/film-velvia-50.webp"><img src="images/film-velvia-50.webp" width="800" height="533" loading="lazy" alt="The same portrait rendered through Fujichrome Velvia 50: higher contrast, deeper shadows and a more saturated red."></a>
+            <figcaption>Fujichrome Velvia 50</figcaption>
+          </figure>
+          <figure class="tile">
+            <a href="images/film-tri-x-400.webp"><img src="images/film-tri-x-400.webp" width="800" height="533" loading="lazy" alt="The same portrait rendered through Kodak Tri-X 400 in black and white, the red dress falling well below the skin in tone."></a>
+            <figcaption>Kodak Tri-X 400</figcaption>
+          </figure>
+        </div>
+        <p class="tiles-note">
+          One frame, four films. Nothing else was touched between them.
+        </p>
+
+        <h3>Grain you can judge at 100 %</h3>
+        <p>
+          The grain is not a texture laid over the picture. It is computed from
+          the crystal structure the stock's published granularity implies:
+          crystals develop or they do not, density is how much of the frame they
+          cover, and the grain you see in a given patch is the count of them
+          under it. That is why it gets finer as the picture gets denser, why it
+          behaves differently on 35 mm, 120 and 4×5, and why pushing makes
+          it coarser without anyone deciding by how much.
+        </p>
+        <p>
+          The film shelf renders your own photograph through every stock, so you
+          are choosing by looking at your picture rather than at a swatch.
+          Hovering a tile opens a 1:1 inset, which is where grain and structure
+          are actually decided.
+        </p>
+
+        <div class="tiles tiles-two">
+          <figure class="tile">
+            <a href="images/film-tmax-3200.webp"><img src="images/film-tmax-3200.webp" width="800" height="533" loading="lazy" alt="Dry grass rendered through T-Max P3200 in black and white, with coarse visible grain across the frame."></a>
+            <figcaption>T-Max P3200, 35 mm</figcaption>
+          </figure>
+          <figure class="tile">
+            <a href="images/film-expired-gold-200.webp"><img src="images/film-expired-gold-200.webp" width="800" height="533" loading="lazy" alt="Dry grass rendered through Kodak Gold 200 expired ten years in warm storage: heavy fog, washed-out contrast and faded dyes."></a>
+            <figcaption>Gold 200, expired 10 years warm</figcaption>
+          </figure>
+        </div>
+        <p class="tiles-note">
+          Expired film is a date and a storage temperature, not a "vintage"
+          slider: fog grows, contrast goes, and the three dye layers fade at
+          different rates, which is where the cast comes from.
+        </p>
+      </div>
+    </div>
+
+    <figure class="shot reveal">
+      <a href="images/film-browser.webp">
+        <img src="images/film-browser.webp" width="1400" height="875" loading="lazy"
+             alt="The Lumière develop view with the film shelf open on the left: the open photograph rendered as a live thumbnail through Portra 400, Portra 160, Ektar 100, Gold 200, Superia X-TRA 400, CineStill 800T, Velvia 50, Provia 100F, Ektachrome E100, Kodachrome 64 and Tri-X 400.">
+      </a>
+      <figcaption>
+        Every tile in the shelf is your open photograph, developed through that
+        stock.
+      </figcaption>
+    </figure>
+
+    <div class="chapter reveal curve-block">
+      <div class="rail">
+        <p class="eyebrow">The shape behind it</p>
+      </div>
+      <div class="prose">
+        <figure class="curve">
+          <svg viewBox="0 0 440 300" role="img" aria-labelledby="curve-title curve-desc">
+            <title id="curve-title">The characteristic curve of a photographic emulsion</title>
+            <desc id="curve-desc">Density plotted against log exposure: a toe rising slowly out of base plus fog, a straight section whose slope is the contrast, and a shoulder flattening into maximum density.</desc>
+
+            <g stroke="rgba(255,250,240,0.07)" stroke-width="1">
+              <line x1="60" y1="40" x2="412" y2="40"/>
+              <line x1="60" y1="92" x2="412" y2="92"/>
+              <line x1="60" y1="144" x2="412" y2="144"/>
+              <line x1="60" y1="196" x2="412" y2="196"/>
+            </g>
+
+            <g stroke="rgba(255,250,240,0.20)" stroke-width="1">
+              <line x1="60" y1="20" x2="60" y2="254"/>
+              <line x1="60" y1="254" x2="418" y2="254"/>
+            </g>
+
+            <line x1="60" y1="244" x2="412" y2="244" stroke="rgba(255,250,240,0.10)" stroke-width="1" stroke-dasharray="2 4"/>
+
+            <path d="M 60 244 C 104 243 122 237 150 213 L 296 88 C 324 64 358 46 412 40"
+                  fill="none" stroke="var(--lum-accent)" stroke-width="6" opacity="0.14"
+                  stroke-linecap="round"/>
+            <path d="M 60 244 C 104 243 122 237 150 213 L 296 88 C 324 64 358 46 412 40"
+                  fill="none" stroke="var(--lum-accent)" stroke-width="1.8"
+                  stroke-linecap="round"/>
+
+            <text x="316" y="238" class="lbl">base + fog</text>
+            <text x="176" y="230" class="lbl">toe</text>
+            <text x="232" y="182" class="lbl-b">slope = contrast</text>
+            <text x="300" y="106" class="lbl">shoulder</text>
+            <text x="358" y="32" class="lbl">D max</text>
+
+            <text x="238" y="278" text-anchor="middle" class="lbl">log exposure</text>
+            <text x="22" y="140" class="lbl" transform="rotate(-90 22 140)" text-anchor="middle">density</text>
+          </svg>
+          <figcaption>
+            The drawing is a schematic of the shape, not a plot of measured data.
+          </figcaption>
+        </figure>
+
+        <p>
+          Everything else on this page is an operation on this curve. Developing
+          longer steepens its straight section and lifts its foot. A paper grade
+          is a second curve applied to the first. Printing a negative is reading
+          it backwards, and so is developing a scan — which is why one program
+          can do both.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- --------------------------------------------------------- developing -->
+<section class="section" id="develop">
+  <div class="wrap">
+    <div class="chapter reveal">
+      <div class="rail">
+        <p class="eyebrow">The developing</p>
+        <p class="rail-note">8 developers<br>push and pull<br>temperature<br>agitation</p>
+      </div>
+      <div class="prose">
+        <h2>A push is a development time, not a contrast slider</h2>
+        <p>
+          Choose the developer: D-76 stock or 1+1, XTOL, Rodinal 1+25 or 1+50,
+          HC-110 dilution B, Ilford DD-X 1+4, or Rodinal stand 1+100. Choose the
+          temperature and the agitation. Push or pull. The panel tells you the
+          development time that combination comes to, because that is what you
+          would have set on the timer.
+        </p>
+        <p>
+          What comes back behaves like the roll would have. A push lifts the
+          midtones and highlights and raises the fog, but the shadows barely move
+          — you gain far less real speed than the stops you pushed, which is the
+          whole reason a pushed negative looks the way it does. Rodinal gives you
+          sharp, gritty grain; D-76 and XTOL dissolve it. Stand development
+          compresses the highlights and draws Mackie lines along the edges.
+          Warmer chemistry works faster: the rate roughly doubles for every 9 °C.
+        </p>
+        <p>
+          Colour has its own accidents. Run E-6 film in C-41 and it develops on
+          substituted, steeper curves with each layer's toe and shoulder shifted
+          in opposite directions, so you get the crossover itself rather than a
+          preset that imitates it. Let a C-41 or E-6 bath drift off
+          temperature and the layers' contrasts drift apart, and the shadows and
+          highlights go opposite ways. Skip the bleach and the retained silver
+          sits on top of the dye image as extra density.
+        </p>
+
+        <div class="tiles tiles-two">
+          <figure class="tile">
+            <a href="images/film-cross-process.webp"><img src="images/film-cross-process.webp" width="800" height="533" loading="lazy" alt="The wet night street rendered as Ektachrome E100 cross-processed in C-41: hard contrast, crushed blacks and the lights pushed strongly to red."></a>
+            <figcaption>Ektachrome E100, cross-processed</figcaption>
+          </figure>
+          <figure class="tile">
+            <a href="images/film-bleach-bypass.webp"><img src="images/film-bleach-bypass.webp" width="800" height="533" loading="lazy" alt="A snow-covered mountain mirrored in a lake, rendered through Superia 400 with bleach bypass: dense, desaturated and high in contrast."></a>
+            <figcaption>Superia 400, bleach bypass</figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+
+    <figure class="shot reveal">
+      <a href="images/process-panel.webp">
+        <img src="images/process-panel.webp" width="1400" height="875" loading="lazy"
+             alt="Tri-X 400 pushed two stops in Rodinal 1+50 in the Lumière develop view. The Process panel shows the developer, a push of +2, and a computed development time of 29 minutes 15 seconds at 20 degrees Celsius.">
+      </a>
+      <figcaption>
+        Tri-X 400 pushed two stops in Rodinal 1+50. The panel works out 29:15 at
+        20 °C and says plainly what the choice costs: thin shadows, sharp grain,
+        edge effects, lost speed.
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------- print -->
+<section class="section" id="print">
+  <div class="wrap">
+    <div class="chapter reveal">
+      <div class="rail">
+        <p class="eyebrow">The print</p>
+        <p class="rail-note">paper grades<br>dodging and burning<br>toning<br>spotting</p>
+      </div>
+      <div class="prose">
+        <h2>A dodge is timed in stops</h2>
+        <p>
+          The negative is only half of it. Choose a multigrade paper grade from
+          00 to 5 and it is the real grade curve, not a contrast slider dressed
+          up. Choose fibre or resin-coated and the base white and the depth of
+          the blacks change with it. Set the print exposure and it is exposure,
+          in stops. Turn on dry-down and you see the print as it will look dry
+          rather than as it looks wet in the tray. Slides skip the paper
+          entirely; they are positives already.
+        </p>
+        <p>
+          Tone it. Selenium cools and deepens the blacks and hardly touches the
+          highlights — because it acts on the silver, and the shadows are where
+          the silver is. Sepia works the other way, warming the midtones and
+          lifting the highlights the way bleach-and-redevelop does. Gold cools
+          the highlights. Split between two and you get the split, computed on
+          the print curve rather than painted over the picture.
+        </p>
+        <p>
+          Dodge and burn with radial, linear, brush and luminosity-range masks —
+          the burning card, the graduated sky burn, the freehand dodge, and
+          "only the highlights" — added, subtracted or intersected, up to eight
+          of them at once. Each one carries its own exposure in stops, plus
+          contrast, highlights and shadows, white balance, saturation, clarity
+          and its own paper grade. And spot the dust: click a speck, and the
+          patch it borrows from is chosen for you. Spots are kept as marks on the
+          frame, so re-cropping or re-exporting does not lose them.
+        </p>
+      </div>
+    </div>
+
+    <figure class="shot shot-narrow reveal">
+      <a href="images/film-selenium-print.webp">
+        <img src="images/film-selenium-print.webp" width="800" height="533" loading="lazy"
+             alt="A cyclist crossing a city street, rendered as an HP5 Plus negative printed on multigrade paper and selenium-toned.">
+      </a>
+      <figcaption>
+        HP5 Plus, printed and selenium-toned, at half a stop less paper exposure
+        than the plain baseline.
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------- scan -->
+<section class="section" id="scan">
+  <div class="wrap">
+    <div class="chapter reveal">
+      <div class="rail">
+        <p class="eyebrow">Scanned negatives</p>
+        <p class="rail-note">inversion<br>orange mask<br>camera and flatbed</p>
+      </div>
+      <div class="prose">
+        <h2>Your negatives, developed rather than auto-levelled</h2>
+        <p>
+          Inverting a colour negative well is the hard part of shooting film
+          today, and it is usually done by fighting auto-levels until it looks
+          right. Lumière does it the other way round: tell it which stock the
+          roll was, and it inverts through that stock's own curves. The
+          orange mask is measured off the rebate or an unexposed frame edge and
+          taken out as the density it is, rather than guessed at with a white
+          balance.
+        </p>
+        <p>
+          What lands is a photograph in the same state as a digital capture, so
+          the rest of the darkroom applies to it unchanged: choose the paper,
+          the grade and the toner for your own negative, dodge and burn it, spot
+          it. Camera scans and flatbed scans are handled separately. The
+          inversion is a setting on the photograph, so it is undoable, it is
+          remembered, and it comes out identical at full export size.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------- shoot -->
+<section class="section" id="shoot">
+  <div class="wrap">
+    <div class="chapter reveal">
+      <div class="rail">
+        <p class="eyebrow">The shoot</p>
+        <p class="rail-note">light table<br>culling<br>catalogs<br>export</p>
+      </div>
+      <div class="prose">
+        <h2>A light table that keeps up with the take</h2>
+        <p>
+          Culling is full-screen and keyboard-only, and it moves between frames
+          in about eight milliseconds, because it never opens the RAW file at all
+          — it reads the preview the camera already wrote. When you want to check
+          focus, a loupe opens the actual pixels for the part you are looking at
+          and nothing else.
+        </p>
+        <p>
+          Around it: stars, picks and rejects, colour labels and keywords,
+          several catalogs, variants of a frame and named snapshots inside one,
+          smart albums, batch rating and batch export, and contact sheets printed
+          through the same path as a single file. Ten thousand photographs sort
+          and filter without a pause.
+        </p>
+        <p>
+          Your work is not held hostage. Every photograph's settings are also
+          written next to the RAW file as plain readable text, so a lost catalog
+          is rebuilt by pointing the app back at the folder — that has been
+          tested by deleting a catalog outright and getting everything back. A
+          catalog exports as a single file, with or without the originals, and
+          reattaches to the pictures wherever they live on the next machine.
+          Finished work goes out as JPEG, PNG or 16-bit TIFF, cropped, resized,
+          framed, watermarked, with a film rebate if you want one.
+        </p>
+
+        <h3>Keyboard</h3>
+        <ul class="plainlist">
+          <li><kbd>G</kbd> library · <kbd>D</kbd> develop · <kbd>C</kbd> crop · <kbd>A</kbd> auto tone</li>
+          <li><kbd>1</kbd>–<kbd>5</kbd> rate · <kbd>0</kbd> clear rating · <kbd>P</kbd> pick · <kbd>X</kbd> reject · <kbd>U</kbd> unflag</li>
+          <li><kbd>\</kbd> hold for before and after · <kbd>0</kbd> fit · <kbd>1</kbd> 100 % · arrows move between photographs</li>
+        </ul>
+      </div>
+    </div>
+
+    <figure class="shot shot-crop reveal">
+      <a href="images/library.webp">
+        <img src="images/library.webp" width="1400" height="875" loading="lazy"
+             alt="The Lumière library view: a light table of five RAW files from different cameras, each card showing filename, capture date, star rating and camera model.">
+      </a>
+      <figcaption>
+        The library. Thumbnails come out of the preview the camera embedded in
+        the RAW file, so a folder of two hundred frames is browsable in
+        well under a minute.
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------- start -->
+<section class="section" id="start">
+  <div class="wrap">
+    <div class="chapter reveal">
+      <div class="rail">
+        <p class="eyebrow">Getting started</p>
+      </div>
+      <div class="prose">
+        <h2>Open it and drop a file on it</h2>
+        <p>
+          There is no installer and no sign-up. Open Lumière, drag a RAW file
+          onto the window, and it is developing. Nothing is uploaded: the file is
+          read off your disk and decoded inside the page.
+        </p>
+        <p>
+          If you have no RAW files to hand and want to try it anyway, the
+          <a href="https://raw.pixls.us/">PIXLS.US raw sample repository</a>
+          publishes files from hundreds of cameras under a public-domain
+          dedication. Four of the six photographs on this page came from there.
+        </p>
+        <p class="cta-row"><a class="btn btn-primary" href="app/">Go to Lumière</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------- evidence -->
+<section class="section" id="evidence">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">Evidence</p>
+      <h2>Measured against the manufacturers' own published numbers</h2>
+      <p>
+        Anyone who has shot film can tell noise from grain at a glance, so
+        claiming to model film is cheap and proving it is not. Kodak, Fujifilm
+        and Ilford publish granularity figures, curve plots and paper ISO ranges.
+        Lumière is rendered and measured against them, and anything that cannot
+        be measured does not get claimed.
+      </p>
+    </div>
+
+    <div class="claims reveal">
+      <div class="claim">
+        <div class="claim-value">4 %</div>
+        <div class="claim-body">
+          <h3>The grain matches the stock it says it is</h3>
+          <p>
+            Rendered granularity, measured the way the datasheets measure it — at
+            a density of 1.0 through a 48 µm aperture — lands within 4 % of the
+            published figure for all five stocks tested, and no stock is given a
+            correction of its own to get there.
+          </p>
+        </div>
+      </div>
+
+      <div class="claim">
+        <div class="claim-value claim-value-sm">+0.405 → −0.260</div>
+        <div class="claim-body">
+          <h3>It is grain, not a noise texture</h3>
+          <p>
+            Real grain is a count of crystals, so its statistics change between a
+            thin part of the negative and a dense one — the skew of the density
+            distribution flips sign. The model does that. The old noise-based
+            code is kept and run on the same patches as a control: it reads
+            +0.489 and +0.549, unchanged by density, which is exactly what a
+            texture does.
+          </p>
+        </div>
+      </div>
+
+      <div class="claim">
+        <div class="claim-value">3.39</div>
+        <div class="claim-body">
+          <h3>The paper grades are grades</h3>
+          <p>
+            Contrast rises by a factor of 3.39 from grade 00 to grade 5, against
+            3.40 worked out independently from the papers' published ISO range.
+            Fibre and resin-coated differ in black depth by 0.194 density against
+            the 0.20 their datasheets imply.
+          </p>
+        </div>
+      </div>
+
+      <div class="claim">
+        <div class="claim-value">0.0004<br><span class="claim-value-sm">stops</span></div>
+        <div class="claim-body">
+          <h3>Scan inversion follows the stock you name</h3>
+          <p>
+            A negative made synthetically from a known stock and then developed
+            as that stock comes back with 0.0004 stops of colour crossover.
+            Develop it as the wrong stock and the crossover is 445 times worse —
+            which is the difference the setting is there to make.
+          </p>
+        </div>
+      </div>
+
+      <div class="claim">
+        <div class="claim-value">8.3 ms</div>
+        <div class="claim-body">
+          <h3>Culling keeps up with you</h3>
+          <p>
+            Median time from one frame to the next in cull mode, straight off the
+            camera's embedded preview, with no RAW file opened at any point.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <p class="table-note">
+      The rest of the measurements — including the ones that did not come out
+      the way they were meant to — are in the
+      <a href="#build">source and numbers</a> below.
+    </p>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------- limits -->
+<section class="section" id="limits">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">Limits</p>
+      <h2>What it does not do yet, and what is still wrong</h2>
+      <p>
+        This is a young program. Everything below is recorded in its changelog
+        and its specifications, and repeated here because a page that leaves it
+        out is describing something else.
+      </p>
+    </div>
+
+    <ul class="limits reveal">
+      <li>
+        <span class="limit-tag">Cameras</span>
+        <p>
+          <strong>Sony ARW and Fujifilm RAF are not covered by any test.</strong>
+          They open through the same decoder as everything else, but only Canon
+          CR2 and CR3 including CRAW, Nikon NEF and Adobe DNG including Apple
+          ProRAW have been checked against real camera files. If you shoot Sony
+          or Fujifilm, try it before you rely on it.
+        </p>
+      </li>
+      <li>
+        <span class="limit-tag">Sharpness</span>
+        <p>
+          <strong>Film does not soften the picture yet.</strong> Every stock's
+          own resolution falloff is worked out and carried, and the fit
+          reproduces the published curves to better than a percent — but it is
+          not applied to the image, because doing it properly means splitting the
+          develop pass in two. It was left out rather than faked with a blur.
+        </p>
+      </li>
+      <li>
+        <span class="limit-tag">Lenses</span>
+        <p>
+          <strong>There is no automatic lens profile.</strong> Distortion,
+          chromatic aberration and vignetting can all be corrected by hand and
+          the corrections are good — a line bowed by 10 px straightens to 0.24 px
+          — but the file's metadata only carries the lens name, so nothing can be
+          looked up for you. The panel says so instead of offering an Auto button
+          that does nothing.
+        </p>
+      </li>
+      <li>
+        <span class="limit-tag">Halation</span>
+        <p>
+          <strong>CineStill's halo is the wrong shape in the middle.</strong>
+          Without an antihalation layer the halo is really a ring, and it is
+          modelled with three centred blurs, which cannot make a ring. Its width
+          and how much light it carries are right; the hollow centre is not
+          there. Every other stock's halo fits to within a thousandth.
+        </p>
+      </li>
+      <li>
+        <span class="limit-tag">Colour</span>
+        <p>
+          <strong>The colour of the dyes is reconstructed, not digitised.</strong>
+          The spectral sensitivity and dye density curves are fitted to the shape
+          of the published plots rather than traced from them. Moving to them
+          changed every colour photograph in the direction of less saturation,
+          and by more than it should have, which says the model is still missing
+          the way one dye layer inhibits its neighbours. The measurement is
+          locked in the tests so it cannot drift quietly.
+        </p>
+      </li>
+      <li>
+        <span class="limit-tag">Speed</span>
+        <p>
+          <strong>Moving to the next frame in develop takes about half a second</strong>
+          on a 24 megapixel file (476 ms median), nearly all of it decoding the
+          RAW. The original budget of 250 ms was written before anything had been
+          measured and was never reachable without changing what a switch means,
+          so it was revised to 600 ms in the open rather than dropped. Culling,
+          where the speed actually matters, is 8.3 ms because it never decodes.
+        </p>
+      </li>
+      <li>
+        <span class="limit-tag">Export</span>
+        <p>
+          <strong>Very large JPEG exports are memory-hungry.</strong> A 98
+          megapixel JPEG needs around 295 MB while it is being written, because
+          of how baseline JPEG is structured. PNG and TIFF — the ones you would
+          print from — are written a band at a time and are not bounded by
+          memory.
+        </p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------- build -->
+<section class="section" id="build">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">Source and numbers</p>
+      <h2>For anyone who wants to look underneath</h2>
+      <p>
+        Lumière is free software and the whole of it is readable. This part of
+        the page is for people who want to build it, check it, or take it apart.
+      </p>
+    </div>
+
+    <div class="chapter reveal">
+      <div class="rail">
+        <p class="eyebrow">How it works</p>
+      </div>
+      <div class="prose">
+        <p>
+          RAW decoding is Rust compiled to WebAssembly, around a vendored copy of
+          the rawler decoder patched for the web. Demosaicing is
+          Malvar-He-Cutler; colour goes through the camera's own matrix into
+          linear Rec.2020 and stays floating point to the end of the chain. The
+          develop pipeline is WebGL2, and every control re-runs the whole chain
+          at interactive speed rather than compositing a cached preview.
+        </p>
+        <p>
+          The film model is a boolean point process: a virtual crystal lattice
+          solved from each stock's published rms granularity (cells of 0.13 to
+          0.45 µm), Bernoulli development per crystal, and the pixel aperture
+          integrating the field. At real magnifications a cell is a fraction of a
+          pixel, so the renderer draws from that process's exact large-aperture
+          limit; the Monte-Carlo path takes over above 0.35 px cells. The
+          skewness sign-flip in the evidence section above is measured on that
+          Monte-Carlo branch: it proves the model counts crystals, and it is not
+          a description of what a normal render's statistics look like, where a
+          real photograph has no measurable skew either.
+        </p>
+        <p>
+          Halation is parameterised from the film's construction — total internal
+          reflection at the base-air surface and the position of the
+          antihalation layer — so CineStill's halo comes out 10.1× wider than
+          Portra 400's, carrying 14.2× the energy, from geometry rather than from
+          a per-stock constant. Curve, granularity and spectral data are cited
+          per stock in
+          <a href="https://github.com/DatanoiseTV/lumiere/blob/master/web/src/film/SOURCES.md">SOURCES.md</a>,
+          and any value a manufacturer does not publish is marked
+          <em>estimated</em> there rather than presented as data.
+        </p>
+      </div>
+    </div>
+
+    <h3 id="budgets">The performance budgets, in full</h3>
+    <div class="tablewrap reveal">
+      <table>
+        <caption class="sr-only">Measured performance against each published budget</caption>
+        <thead>
+          <tr>
+            <th scope="col">Benchmark</th>
+            <th scope="col">Measured</th>
+            <th scope="col">Budget</th>
+            <th scope="col">Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="name">Slider to pixel, 2560 px preview</td>
+            <td class="num" data-label="Measured">8.4 ms</td>
+            <td class="budget" data-label="Budget">16 ms</td>
+            <td data-label="Result">passes</td>
+          </tr>
+          <tr>
+            <td class="name">Photo to photo in cull mode</td>
+            <td class="num" data-label="Measured">8.3 ms</td>
+            <td class="budget" data-label="Budget">100 ms</td>
+            <td data-label="Result">passes</td>
+          </tr>
+          <tr>
+            <td class="name">200 RAW files to browsable thumbnails</td>
+            <td class="num" data-label="Measured">22.9 s</td>
+            <td class="budget" data-label="Budget">60 s</td>
+            <td data-label="Result">passes</td>
+          </tr>
+          <tr>
+            <td class="name">Catalog list and filter over 10 000 entries</td>
+            <td class="num" data-label="Measured">5.9 ms</td>
+            <td class="budget" data-label="Budget">50 ms</td>
+            <td data-label="Result">passes</td>
+          </tr>
+          <tr>
+            <td class="name">Photo to photo in develop</td>
+            <td class="num" data-label="Measured">476 ms</td>
+            <td class="budget" data-label="Budget">600 ms</td>
+            <td class="miss" data-label="Result">inside a budget revised from 250 ms</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="table-note">
+      Medians over repeated runs on an Apple M5 Pro, headless Chrome on ANGLE
+      Metal, against the real application, real RAW files and a real IndexedDB
+      catalog. <code>tools/bench.mjs</code> prints the distribution and exits
+      non-zero on any miss.
+    </p>
+
+    <div class="cols reveal">
+      <div class="card">
+        <h3>Building it</h3>
+        <p>
+          Requirements: Rust with the <code>wasm32-unknown-unknown</code> target,
+          <code>wasm-bindgen-cli</code> 0.2.122, and Node 20 or newer.
+        </p>
+<pre><code><span class="c"># build the decoder into web/src/wasm</span>
+bash crates/rawcore/build.sh
+cd web
+npm install
+npm run dev</code></pre>
+      </div>
+
+      <div class="card">
+        <h3>Checking it</h3>
+        <p>
+          Every number on this page comes out of one of these. The end-to-end
+          harness builds the production bundle, serves it, drives headless Chrome
+          and asserts on rendered pixels; it needs a few RAW files in
+          <code>samples/</code> and names the ones it expects.
+        </p>
+<pre><code>cargo test -p rawcore --release
+node web/src/film/selftest.ts
+node tools/verify.mjs
+node tools/bench.mjs</code></pre>
+      </div>
+
+      <div class="card">
+        <h3>Where things live</h3>
+        <ul class="plainlist">
+          <li><strong>crates/rawcore</strong> — decode, demosaic, colour, encoders</li>
+          <li><strong>third_party/rawler</strong> — the vendored RAW decoder</li>
+          <li><strong>web/src/gpu</strong> — the WebGL2 develop pipeline</li>
+          <li><strong>web/src/film</strong> — stocks, chemistry, paper, LUTs</li>
+          <li><strong>web/src/scan</strong> — negative inversion</li>
+          <li><strong>docs/</strong> — the specifications the code is written against</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="closing">
+  <div class="wrap">
+    <h2>It runs in the browser you already have</h2>
+    <p>
+      No account, no upload, no network call. Bring a photograph and develop it.
+    </p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="app/">Go to Lumière</a>
+      <a class="btn btn-ghost" href="https://github.com/DatanoiseTV/lumiere">Source on GitHub</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <h4>Licence</h4>
+        <p>
+          Lumière is GPL-3.0-or-later.
+        </p>
+        <p>
+          It vendors <a href="https://github.com/dnglab/dnglab">rawler</a>
+          (LGPL-2.1) as its RAW decoder, with small patches for WebAssembly
+          documented in <code>third_party/rawler/LUMIERE-PATCHES.md</code>. That
+          directory remains under its own licence.
+        </p>
+      </div>
+      <div>
+        <h4>Documentation</h4>
+        <ul>
+          <li><a href="https://github.com/DatanoiseTV/lumiere">The repository</a></li>
+          <li><a href="https://github.com/DatanoiseTV/lumiere/tree/master/docs">The docs directory</a> — the specifications the code is written against</li>
+          <li><a href="https://github.com/DatanoiseTV/lumiere/blob/master/docs/film-physics.md">film-physics.md</a> — grain, spectral response, resolution, halation</li>
+          <li><a href="https://github.com/DatanoiseTV/lumiere/blob/master/docs/chemistry.md">chemistry.md</a> — development kinetics</li>
+          <li><a href="https://github.com/DatanoiseTV/lumiere/blob/master/docs/darkroom.md">darkroom.md</a> — the printing room</li>
+          <li><a href="https://github.com/DatanoiseTV/lumiere/blob/master/CHANGELOG.md">CHANGELOG.md</a> — including the known gaps per release</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Pictures on this page</h4>
+        <p id="image-credits">
+          The developed photographs are renders of four public-domain (CC0) RAW
+          files from the PIXLS.US raw sample repository, plus two portraits
+          photographed by DatanoiseTV with model Saralynn Van Doll and used with
+          permission; sources, checksums and
+          the settings behind every render are in
+          <a href="https://github.com/DatanoiseTV/lumiere/blob/master/docs/images/CREDITS.md">docs/images/CREDITS.md</a>.
+          The interface screenshots are of the running application, taken before
+          it was renamed, so its previous name still appears in their top bar.
+        </p>
+        <p>
+          The page itself loads nothing from anywhere else: no fonts, no scripts,
+          no analytics, no embeds.
+        </p>
+      </div>
+    </div>
+
+    <div class="foot-bottom">
+      <span>Lumière</span>
+      <span><a href="https://github.com/DatanoiseTV/lumiere">github.com/DatanoiseTV/lumiere</a></span>
+      <span>GPL-3.0-or-later</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  document.documentElement.classList.add('js');
+  (function () {
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var items = document.querySelectorAll('.reveal');
+    if (reduce || !('IntersectionObserver' in window)) {
+      for (var i = 0; i < items.length; i++) items[i].classList.add('is-in');
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.06 });
+    items.forEach(function (el) { io.observe(el); });
+  })();
+</script>
+
+</body>
+</html>

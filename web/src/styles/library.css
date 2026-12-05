@@ -1,0 +1,1528 @@
+/* Library view + develop filmstrip (contract sections 11/12).
+   All values come from tokens.css custom properties; translucent variants are
+   derived with color-mix so no literal colors enter the module. */
+
+/* ------------------------------------------------------------------ */
+/* library layout                                                     */
+/* ------------------------------------------------------------------ */
+
+.lui-library {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--lum-bg-0);
+}
+
+/* The filter bar continues the top bar: same height, same gutters, so the
+   two read as one piece of chrome rather than two stacked toolbars.
+   Segmented controls and buttons come from ui.css — one definition each. */
+.lui-lib-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-2);
+  height: var(--lum-topbar-h);
+  flex: 0 0 var(--lum-topbar-h);
+  padding: 0 var(--lum-sp-4);
+  background: var(--lum-bg-1);
+  border-bottom: 1px solid var(--lum-border);
+}
+
+.lui-lib-bar .lui-field {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-2);
+  padding: 0;
+  min-height: 0;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.lui-lib-bar .lui-select {
+  max-width: none;
+  width: 128px;
+}
+
+.lui-lib-dir {
+  min-width: 28px;
+  font-size: var(--lum-fs-s);
+}
+
+.lui-lib-search {
+  width: 196px;
+  flex: 0 1 196px;
+}
+
+.lui-lib-count {
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-dim);
+  white-space: nowrap;
+}
+
+/* -- star rows ------------------------------------------------------ */
+
+.lui-stars {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.lui-star {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 0 1px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--lum-text-faint);
+  opacity: 0.42;
+  cursor: pointer;
+  transition: color var(--lum-dur-1) var(--lum-ease),
+    opacity var(--lum-dur-1) var(--lum-ease),
+    transform var(--lum-dur-1) var(--lum-ease);
+}
+
+/* Empty stars stay quiet until the card is touched; a rated card always
+   shows its rating. Filled stars arrive in a short left-to-right cascade. */
+.lui-card:hover .lui-star,
+.lui-card.lui-selected .lui-star,
+.lui-stars:hover .lui-star {
+  opacity: 1;
+}
+
+.lui-star.lui-on {
+  color: var(--lum-accent);
+  opacity: 1;
+  animation: lui-star-in var(--lum-dur-2) var(--lum-ease) both;
+}
+
+.lui-star.lui-on:nth-child(2) { animation-delay: 25ms; }
+.lui-star.lui-on:nth-child(3) { animation-delay: 50ms; }
+.lui-star.lui-on:nth-child(4) { animation-delay: 75ms; }
+.lui-star.lui-on:nth-child(5) { animation-delay: 100ms; }
+
+@keyframes lui-star-in {
+  from { transform: scale(0.6); opacity: 0.2; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* Hover preview fill: stars up to and including the hovered one light up. */
+.lui-stars:hover .lui-star {
+  color: var(--lum-text-faint);
+}
+
+.lui-stars .lui-star:hover,
+.lui-stars .lui-star:has(~ .lui-star:hover) {
+  color: var(--lum-accent);
+}
+
+.lui-star:hover {
+  transform: scale(1.15);
+}
+
+.lui-stars-filter .lui-star {
+  font-size: 15px;
+}
+
+/* ------------------------------------------------------------------ */
+/* grid                                                               */
+/* ------------------------------------------------------------------ */
+
+/* The grid sits on the darkest surface in the app — a light table the cards
+   lie on — so the tiles carry the light and the surround recedes. */
+.lui-lib-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--lum-sp-5) var(--lum-sp-5) var(--lum-sp-6);
+  display: flex;
+  flex-direction: column;
+  background: var(--lum-stage);
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+
+.lui-lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--lum-card-min), 1fr));
+  gap: var(--lum-sp-4);
+  align-content: start;
+}
+
+/* Virtualized grid: the two spacers stand in for the rows above and below the
+   rendered window, so the scrollbar measures the whole catalog even though only
+   the visible rows exist. They are siblings of the grid (not cards inside it),
+   are zero-height for a small catalog, and carry no paint of their own. */
+.lui-lib-vspace {
+  flex: 0 0 auto;
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+}
+
+.lui-card {
+  position: relative;
+  background: var(--lum-bg-1);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius);
+  box-shadow: var(--lum-shadow-soft);
+  overflow: hidden;
+  cursor: default;
+  transition: transform var(--lum-dur-1) var(--lum-ease),
+    border-color var(--lum-dur-1) var(--lum-ease),
+    box-shadow var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-card:hover {
+  border-color: var(--lum-border-strong);
+  box-shadow: var(--lum-shadow-lift);
+  transform: translateY(-1px);
+}
+
+.lui-card.lui-selected {
+  border-color: var(--lum-accent);
+  box-shadow: 0 0 0 1px var(--lum-accent), 0 0 0 4px var(--lum-accent-glow),
+    var(--lum-shadow-lift);
+  transform: translateY(-1px);
+}
+
+.lui-card-thumb {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  background: var(--lum-stage);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: inset 0 -1px 0 var(--lum-hairline);
+}
+
+.lui-card-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: opacity 0.15s ease;
+}
+
+.lui-card.lui-rejected .lui-card-img,
+.lui-card.lui-rejected .lui-card-ph {
+  opacity: 0.35;
+}
+
+.lui-card.lui-rejected .lui-card-file,
+.lui-card.lui-rejected .lui-card-cap {
+  color: var(--lum-text-faint);
+}
+
+.lui-card-skeleton {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg,
+    var(--lum-bg-2) 40%, var(--lum-bg-3) 50%, var(--lum-bg-2) 60%);
+  background-size: 200% 100%;
+  animation: lui-shimmer 1.4s linear infinite;
+}
+
+@keyframes lui-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -100% 0; }
+}
+
+.lui-card-ph {
+  color: var(--lum-text-faint);
+  width: 42px;
+  height: 42px;
+}
+
+.lui-card-ph svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* -- flag badges ---------------------------------------------------- */
+
+/* Flag badges read on any image without shouting: a dark chip, coloured mark. */
+.lui-flag-badge {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  line-height: 1;
+  background: color-mix(in srgb, var(--lum-bg-0) 74%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  box-shadow: inset 0 0 0 1px var(--lum-hairline);
+  pointer-events: none;
+}
+
+.lui-flag-badge.lui-flag-pick {
+  color: var(--lum-accent);
+}
+
+.lui-flag-badge.lui-flag-reject {
+  color: var(--lum-danger);
+}
+
+/* -- overflow / remove ---------------------------------------------- */
+
+/* Same chip language as the flag badges, mirrored to the other corner. */
+.lui-card-more {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 17px;
+  border: none;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--lum-bg-0) 74%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  box-shadow: inset 0 0 0 1px var(--lum-hairline);
+  color: var(--lum-text-dim);
+  font-size: var(--lum-fs-m);
+  line-height: 1;
+  padding: 0 0 3px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--lum-dur-1) var(--lum-ease),
+    color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-card:hover .lui-card-more,
+.lui-card.lui-selected .lui-card-more,
+.lui-card-more:focus-visible {
+  opacity: 1;
+}
+
+.lui-card-more:hover {
+  color: var(--lum-text);
+}
+
+.lui-card-confirm {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lum-sp-3);
+  padding: var(--lum-sp-3);
+  text-align: center;
+  background: color-mix(in srgb, var(--lum-bg-0) 86%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.lui-card.lui-confirm-open .lui-card-confirm {
+  display: flex;
+}
+
+.lui-card-confirm-msg {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text);
+  max-width: 200px;
+}
+
+.lui-card-confirm-actions {
+  display: flex;
+  gap: var(--lum-sp-2);
+}
+
+.lui-btn-danger {
+  background: var(--lum-bg-2);
+  border-color: var(--lum-danger);
+  color: var(--lum-danger);
+}
+
+.lui-btn-danger:hover {
+  background: var(--lum-danger);
+  border-color: var(--lum-danger);
+  color: var(--lum-bg-0);
+}
+
+/* -- card text ------------------------------------------------------- */
+
+/* Caption block: filename + date on the strong line, rating + camera on the
+   quiet one. Both rows share the 10 px card gutter. */
+.lui-card-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--lum-sp-2);
+  padding: 9px 10px 0;
+}
+
+.lui-card-file {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lui-card-date {
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-faint);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.lui-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lum-sp-2);
+  padding: 5px 10px 9px;
+}
+
+.lui-card-cap {
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ */
+/* empty states                                                       */
+/* ------------------------------------------------------------------ */
+
+/* Empty states are compositions on the light table, not dashed drop boxes —
+   the same language as the develop-view first run. */
+.lui-lib-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lui-lib-empty-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lum-sp-3);
+  max-width: 480px;
+  padding: var(--lum-sp-6) var(--lum-sp-5);
+  text-align: center;
+}
+
+.lui-lib-empty-title {
+  font-size: 17px;
+  color: var(--lum-text);
+  letter-spacing: 0.01em;
+}
+
+.lui-lib-empty-sub {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-dim);
+  line-height: 1.6;
+  max-width: 34em;
+}
+
+.lui-lib-empty-actions {
+  display: flex;
+  gap: var(--lum-sp-2);
+  margin-top: var(--lum-sp-1);
+}
+
+.lui-lib-empty-formats {
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  line-height: 1.7;
+  color: var(--lum-text-faint);
+  margin-top: var(--lum-sp-2);
+  padding-top: var(--lum-sp-3);
+  border-top: 1px solid var(--lum-border);
+}
+
+/* ------------------------------------------------------------------ */
+/* develop filmstrip                                                  */
+/* ------------------------------------------------------------------ */
+
+/* The strip is film in a gutter: sprocket dots ride the top and bottom edges,
+   barely there, and the current frame is the only lit thing in it. */
+.lui-strip {
+  position: relative;
+  height: 82px;
+  flex: 0 0 82px;
+  display: flex;
+  align-items: stretch;
+  background: var(--lum-bg-1);
+  border-top: 1px solid var(--lum-border);
+  box-shadow: inset 0 1px 0 var(--lum-highlight);
+}
+
+.lui-strip-scroll {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px var(--lum-sp-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  background-image:
+    radial-gradient(circle, var(--lum-hairline) 1px, transparent 1.2px),
+    radial-gradient(circle, var(--lum-hairline) 1px, transparent 1.2px);
+  background-size: 11px 11px, 11px 11px;
+  background-position: 0 2px, 0 calc(100% - 2px);
+  background-repeat: repeat-x, repeat-x;
+}
+
+/* The strip's own scrollbar stays out of the frames' way; the arrows and the
+   wheel are the affordances here. */
+.lui-strip-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.lui-strip-thumb {
+  position: relative;
+  flex: 0 0 auto;
+  aspect-ratio: 3 / 2;
+  height: 100%;
+  appearance: none;
+  padding: 0;
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius-s);
+  background: var(--lum-stage);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color var(--lum-dur-1) var(--lum-ease),
+    box-shadow var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-strip-thumb:hover {
+  border-color: var(--lum-border-strong);
+}
+
+.lui-strip-thumb.lui-current {
+  border-color: var(--lum-accent);
+  box-shadow: 0 0 0 1px var(--lum-accent), 0 0 0 4px var(--lum-accent-glow);
+}
+
+.lui-strip-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lui-strip-thumb.lui-rejected .lui-strip-img {
+  opacity: 0.35;
+}
+
+.lui-strip-skel {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg,
+    var(--lum-bg-2) 40%, var(--lum-bg-3) 50%, var(--lum-bg-2) 60%);
+  background-size: 200% 100%;
+  animation: lui-shimmer 1.4s linear infinite;
+}
+
+.lui-strip-noimg {
+  background: var(--lum-bg-2);
+}
+
+.lui-strip-badges {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  display: flex;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.lui-strip-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 9px;
+  line-height: 1;
+  background: color-mix(in srgb, var(--lum-bg-0) 78%, transparent);
+  color: var(--lum-text);
+}
+
+.lui-strip-chip.lui-strip-stars {
+  color: var(--lum-accent);
+  font-family: var(--lum-font-mono);
+}
+
+.lui-strip-chip.lui-flag-pick {
+  color: var(--lum-accent);
+}
+
+.lui-strip-chip.lui-flag-reject {
+  color: var(--lum-danger);
+}
+
+/* -- arrow affordances (shown only when the strip overflows) --------- */
+
+.lui-strip-arrow {
+  display: none;
+  appearance: none;
+  border: none;
+  width: 24px;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  background: var(--lum-bg-1);
+  color: var(--lum-text-faint);
+  font-size: var(--lum-fs-l);
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--lum-dur-1) var(--lum-ease),
+    background var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-strip-arrow-l {
+  border-right: 1px solid var(--lum-border);
+}
+
+.lui-strip-arrow-r {
+  border-left: 1px solid var(--lum-border);
+}
+
+.lui-strip-scrollable .lui-strip-arrow {
+  display: flex;
+}
+
+.lui-strip-arrow:hover {
+  background: var(--lum-bg-3);
+  color: var(--lum-text);
+}
+
+/* ================================================================== */
+/* v0.5 catalogs: labels, selection, batch dialogs, catalog manager,   */
+/* versions popover (docs/catalog.md section 7).                       */
+/* ================================================================== */
+
+/* The five colour labels are the one thing the greyscale + amber token set
+   cannot express: a label convention needs five distinguishable hues. They
+   are defined once here, desaturated to sit in the darkroom palette, and
+   every swatch, dot and filter chip reads them from these variables. */
+.lui-app {
+  --lui-label-1: #c4564a;   /* red */
+  --lui-label-2: #cd8340;   /* orange */
+  --lui-label-3: #c9ab45;   /* yellow */
+  --lui-label-4: #5f9a5c;   /* green */
+  --lui-label-5: #5279a8;   /* blue */
+}
+
+/* Dialogs opened from the library cover the library, not the whole app. */
+.lui-library {
+  position: relative;
+}
+
+.lui-seldialogs {
+  display: contents;
+}
+
+/* -- filter bar additions ------------------------------------------- */
+
+/* Below the wide breakpoint the bar becomes two rows rather than pushing
+   filters off the edge: every filter stays reachable at every width. */
+@media (max-width: 1380px) {
+  .lui-lib-bar {
+    height: auto;
+    flex: 0 0 auto;
+    min-height: var(--lum-topbar-h);
+    flex-wrap: wrap;
+    padding-top: var(--lum-sp-2);
+    padding-bottom: var(--lum-sp-2);
+    row-gap: var(--lum-sp-2);
+  }
+}
+
+.lui-lib-labels {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+
+.lui-swatch {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--lum-border-strong);
+  background: var(--lui-label-1);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity var(--lum-dur-1) var(--lum-ease),
+    transform var(--lum-dur-1) var(--lum-ease),
+    box-shadow var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-swatch[data-label="2"] { background: var(--lui-label-2); }
+.lui-swatch[data-label="3"] { background: var(--lui-label-3); }
+.lui-swatch[data-label="4"] { background: var(--lui-label-4); }
+.lui-swatch[data-label="5"] { background: var(--lui-label-5); }
+
+.lui-swatch-none {
+  background: var(--lum-bg-2);
+  position: relative;
+}
+
+.lui-swatch-none::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--lum-text-faint);
+  opacity: 0.5;
+}
+
+.lui-swatch:hover {
+  opacity: 1;
+  transform: scale(1.12);
+}
+
+.lui-swatch.lui-active {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--lum-bg-1), 0 0 0 3px var(--lum-accent);
+}
+
+.lui-lib-facets {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lum-sp-1);
+  flex: 0 0 auto;
+}
+
+/* A chip is a quieter toggle than a button: filters are state, not action. */
+.lui-chip {
+  appearance: none;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--lum-border);
+  border-radius: 11px;
+  background: var(--lum-bg-2);
+  color: var(--lum-text-dim);
+  font-family: var(--lum-font);
+  font-size: var(--lum-fs-xs);
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--lum-dur-1) var(--lum-ease),
+    border-color var(--lum-dur-1) var(--lum-ease),
+    background var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-chip:hover {
+  color: var(--lum-text);
+  border-color: var(--lum-border-strong);
+}
+
+.lui-chip.lui-active {
+  color: var(--lum-accent);
+  border-color: var(--lum-accent-dim);
+  background: var(--lum-bg-3);
+}
+
+.lui-lib-selcount {
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-s);
+  color: var(--lum-accent);
+  white-space: nowrap;
+}
+
+/* -- status strip ---------------------------------------------------- */
+
+.lui-lib-status {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-3);
+  padding: var(--lum-sp-2) var(--lum-sp-4);
+  background: var(--lum-bg-2);
+  border-bottom: 1px solid var(--lum-border);
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text);
+}
+
+.lui-lib-statusmsg {
+  flex: 1;
+  min-width: 0;
+}
+
+/* -- card additions -------------------------------------------------- */
+
+.lui-card.lui-lead {
+  border-color: var(--lum-accent);
+  box-shadow: 0 0 0 1px var(--lum-accent), 0 0 0 5px var(--lum-accent-glow),
+    var(--lum-shadow-lift);
+}
+
+.lui-card-label {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: var(--lui-label-1);
+  align-self: center;
+}
+
+.lui-card-label[data-label="2"] { background: var(--lui-label-2); }
+.lui-card-label[data-label="3"] { background: var(--lui-label-3); }
+.lui-card-label[data-label="4"] { background: var(--lui-label-4); }
+.lui-card-label[data-label="5"] { background: var(--lui-label-5); }
+
+/* Corner chips share the flag badges' language: dark glass, quiet type. */
+.lui-card-variant,
+.lui-card-offline {
+  position: absolute;
+  bottom: 7px;
+  left: 7px;
+  padding: 3px 6px;
+  border-radius: 9px;
+  font-size: var(--lum-fs-xs);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  background: color-mix(in srgb, var(--lum-bg-0) 78%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  box-shadow: inset 0 0 0 1px var(--lum-hairline);
+  color: var(--lum-text-dim);
+  pointer-events: none;
+}
+
+.lui-card-offline {
+  color: var(--lum-danger);
+}
+
+.lui-card-variant ~ .lui-card-offline {
+  left: 68px;
+}
+
+.lui-card-relink {
+  position: absolute;
+  bottom: 7px;
+  right: 7px;
+}
+
+.lui-card.lui-offline .lui-card-img {
+  opacity: 0.55;
+  filter: grayscale(0.35);
+}
+
+.lui-card-keywords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lum-sp-1);
+  padding: 0 10px 9px;
+}
+
+.lui-kw {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--lum-bg-2);
+  box-shadow: inset 0 0 0 1px var(--lum-hairline);
+  color: var(--lum-text-dim);
+  font-size: var(--lum-fs-xs);
+  line-height: 1.3;
+}
+
+.lui-kw-more {
+  color: var(--lum-text-faint);
+}
+
+/* -- selection toolbar ----------------------------------------------- */
+
+/* Docked to the bottom of the grid, on the same raised surface as the top
+   bar so the library reads as one instrument with a lit action strip. */
+.lui-selbar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-2);
+  flex: 0 0 auto;
+  padding: var(--lum-sp-2) var(--lum-sp-4);
+  background: var(--lum-bg-1);
+  border-top: 1px solid var(--lum-accent-dim);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 var(--lum-highlight);
+  overflow-x: auto;
+  animation: lui-selbar-in var(--lum-dur-2) var(--lum-ease) both;
+}
+
+@keyframes lui-selbar-in {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.lui-selbar-count {
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-s);
+  color: var(--lum-accent);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.lui-selbar-labels {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+
+.lui-selbar .lui-btn {
+  flex: 0 0 auto;
+}
+
+.lui-selbar-confirmrow {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  align-items: center;
+  gap: var(--lum-sp-2);
+  padding: var(--lum-sp-2) var(--lum-sp-4);
+  background: var(--lum-bg-1);
+}
+
+.lui-selbar.lui-selbar-confirm .lui-selbar-confirmrow {
+  display: flex;
+}
+
+.lui-selbar-confirmmsg {
+  flex: 1;
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text);
+}
+
+/* -- checkbox --------------------------------------------------------- */
+
+.lui-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--lum-sp-2);
+  padding: var(--lum-sp-1) 0;
+  cursor: pointer;
+}
+
+.lui-check-box {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  margin: 1px 0 0;
+  border: 1px solid var(--lum-border-strong);
+  border-radius: var(--lum-radius-s);
+  background: var(--lum-bg-2);
+  cursor: pointer;
+  position: relative;
+  transition: background var(--lum-dur-1) var(--lum-ease),
+    border-color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-check-box:checked {
+  background: var(--lum-accent);
+  border-color: var(--lum-accent);
+}
+
+.lui-check-box:checked::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--lum-bg-0);
+  border-width: 0 2px 2px 0;
+  transform: rotate(42deg);
+}
+
+.lui-check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lui-check-label {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text);
+}
+
+.lui-check-hint {
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-dim);
+  line-height: 1.5;
+}
+
+/* -- progress bar ------------------------------------------------------ */
+
+.lui-prog {
+  margin-top: var(--lum-sp-3);
+}
+
+.lui-prog-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--lum-bg-2);
+  box-shadow: inset 0 0 0 1px var(--lum-hairline);
+  overflow: hidden;
+}
+
+.lui-prog-fill {
+  height: 100%;
+  width: 0;
+  background: var(--lum-accent);
+  transition: width var(--lum-dur-2) var(--lum-ease);
+}
+
+.lui-prog-busy .lui-prog-fill {
+  background: linear-gradient(90deg,
+    var(--lum-accent-dim) 20%, var(--lum-accent) 50%, var(--lum-accent-dim) 80%);
+  background-size: 220% 100%;
+  animation: lui-prog-sweep 1.1s linear infinite;
+}
+
+.lui-prog-fail .lui-prog-fill {
+  background: var(--lum-danger);
+}
+
+@keyframes lui-prog-sweep {
+  from { background-position: 200% 0; }
+  to { background-position: -100% 0; }
+}
+
+.lui-prog-label {
+  margin-top: 6px;
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  line-height: 1.5;
+  color: var(--lum-text-dim);
+}
+
+.lui-prog-fail .lui-prog-label {
+  color: var(--lum-danger);
+}
+
+/* -- dialog text ------------------------------------------------------- */
+
+.lui-modal-wide {
+  width: 640px;
+}
+
+.lui-modal-lead {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text);
+  margin-bottom: var(--lum-sp-3);
+}
+
+.lui-modal-note {
+  font-size: var(--lum-fs-xs);
+  line-height: 1.6;
+  color: var(--lum-text-dim);
+  margin-top: var(--lum-sp-2);
+}
+
+.lui-sheet-grid {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-2);
+}
+
+.lui-sheet-grid .lui-input {
+  width: 64px;
+  flex: 0 0 64px;
+}
+
+.lui-sheet-x {
+  color: var(--lum-text-faint);
+  font-size: var(--lum-fs-s);
+}
+
+/* -- catalog switcher --------------------------------------------------- */
+
+.lui-catsw {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.lui-catsw-btn {
+  gap: var(--lum-sp-2);
+  max-width: 260px;
+}
+
+.lui-catsw-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lui-catsw-count,
+.lui-catsw-itemcount {
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-dim);
+  background: var(--lum-bg-1);
+  border-radius: 9px;
+  padding: 2px 6px;
+  box-shadow: inset 0 0 0 1px var(--lum-hairline);
+}
+
+.lui-catsw-chev {
+  color: var(--lum-text-faint);
+}
+
+.lui-catsw-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  min-width: 260px;
+  padding: var(--lum-sp-2);
+  background: var(--lum-bg-1);
+  border: 1px solid var(--lum-border-strong);
+  border-radius: var(--lum-radius-l);
+  box-shadow: var(--lum-shadow-pop);
+  animation: lui-pop-in var(--lum-dur-1) var(--lum-ease) both;
+}
+
+@keyframes lui-pop-in {
+  from { transform: translateY(-4px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.lui-catsw-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.lui-catsw-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-2);
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--lum-radius-s);
+  background: none;
+  color: var(--lum-text);
+  font-family: var(--lum-font);
+  font-size: var(--lum-fs-s);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lui-catsw-item:hover {
+  background: var(--lum-bg-3);
+}
+
+.lui-catsw-item.lui-active .lui-catsw-itemname {
+  color: var(--lum-accent);
+}
+
+.lui-catsw-mark {
+  width: 10px;
+  flex: 0 0 10px;
+  color: var(--lum-accent);
+  font-size: 8px;
+}
+
+.lui-catsw-itemname {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lui-catsw-sep {
+  height: 1px;
+  margin: var(--lum-sp-2) 0;
+  background: var(--lum-hairline);
+}
+
+.lui-catsw-new {
+  display: flex;
+  gap: var(--lum-sp-2);
+  margin-bottom: var(--lum-sp-2);
+}
+
+.lui-catsw-new .lui-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.lui-catsw-manage {
+  width: 100%;
+}
+
+/* -- catalog manager ----------------------------------------------------- */
+
+.lui-catmgr-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-sp-2);
+  max-height: 42vh;
+  overflow-y: auto;
+}
+
+.lui-catmgr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lum-sp-2) var(--lum-sp-3);
+  padding: var(--lum-sp-3);
+  background: var(--lum-bg-2);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius);
+}
+
+.lui-catmgr-row.lui-active {
+  border-color: var(--lum-accent-dim);
+  box-shadow: inset 0 0 0 1px var(--lum-accent-glow);
+}
+
+.lui-catmgr-main {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.lui-catmgr-name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--lum-sp-2);
+  font-size: var(--lum-fs-m);
+  color: var(--lum-text);
+}
+
+.lui-catmgr-activetag {
+  font-size: var(--lum-fs-xs);
+  letter-spacing: var(--lum-ls-caps);
+  text-transform: uppercase;
+  color: var(--lum-accent);
+}
+
+.lui-catmgr-meta {
+  margin-top: 3px;
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-dim);
+}
+
+.lui-catmgr-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lum-sp-1);
+  flex: 0 0 auto;
+}
+
+.lui-catmgr-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lum-sp-2);
+  flex: 1 0 100%;
+  margin-top: var(--lum-sp-1);
+  padding-top: var(--lum-sp-3);
+  border-top: 1px solid var(--lum-border);
+}
+
+.lui-catmgr-panel .lui-input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.lui-catmgr-panel .lui-check {
+  flex: 1 1 240px;
+}
+
+.lui-catmgr-panel .lui-prog {
+  flex: 1 0 100%;
+  margin-top: var(--lum-sp-1);
+}
+
+.lui-catmgr-confirm {
+  flex: 1 1 100%;
+  font-size: var(--lum-fs-s);
+  line-height: 1.6;
+  color: var(--lum-text);
+}
+
+.lui-catmgr-result {
+  flex: 1 0 100%;
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  line-height: 1.6;
+  color: var(--lum-accent);
+}
+
+.lui-catmgr-empty {
+  padding: var(--lum-sp-4);
+  text-align: center;
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-dim);
+}
+
+.lui-catmgr-sec {
+  margin-top: var(--lum-sp-4);
+  padding-top: var(--lum-sp-3);
+  border-top: 1px solid var(--lum-border);
+}
+
+.lui-catmgr-sectitle {
+  font-size: var(--lum-fs-xs);
+  letter-spacing: var(--lum-ls-caps);
+  text-transform: uppercase;
+  color: var(--lum-text-dim);
+  margin-bottom: var(--lum-sp-2);
+}
+
+.lui-catmgr-note {
+  margin-top: var(--lum-sp-2);
+  font-size: var(--lum-fs-xs);
+  line-height: 1.6;
+  color: var(--lum-text-dim);
+}
+
+.lui-storage-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--lum-bg-2);
+  box-shadow: inset 0 0 0 1px var(--lum-hairline);
+  overflow: hidden;
+}
+
+.lui-storage-fill {
+  height: 100%;
+  width: 0;
+  background: var(--lum-accent);
+  transition: width var(--lum-dur-2) var(--lum-ease);
+}
+
+.lui-storage-read {
+  margin-top: 6px;
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text);
+}
+
+.lui-storage-persist {
+  margin: 4px 0 var(--lum-sp-2);
+  font-size: var(--lum-fs-xs);
+  line-height: 1.6;
+  color: var(--lum-danger);
+}
+
+.lui-storage-persist.lui-ok {
+  color: var(--lum-text-dim);
+}
+
+/* -- versions popover ----------------------------------------------------- */
+
+.lui-versions {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.lui-versions-count {
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-bg-0);
+  background: var(--lum-accent);
+  border-radius: 9px;
+  padding: 1px 5px;
+}
+
+.lui-versions-chev {
+  color: var(--lum-text-faint);
+}
+
+.lui-ver-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: 300px;
+  padding: var(--lum-sp-3);
+  background: var(--lum-bg-1);
+  border: 1px solid var(--lum-border-strong);
+  border-radius: var(--lum-radius-l);
+  box-shadow: var(--lum-shadow-pop);
+  animation: lui-pop-in var(--lum-dur-1) var(--lum-ease) both;
+}
+
+.lui-ver-sec + .lui-ver-sec {
+  margin-top: var(--lum-sp-3);
+  padding-top: var(--lum-sp-3);
+  border-top: 1px solid var(--lum-border);
+}
+
+.lui-ver-title {
+  font-size: var(--lum-fs-xs);
+  letter-spacing: var(--lum-ls-caps);
+  text-transform: uppercase;
+  color: var(--lum-text-dim);
+  margin-bottom: var(--lum-sp-2);
+}
+
+.lui-ver-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.lui-ver-item {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-2);
+  width: 100%;
+  padding: 5px 7px;
+  border: none;
+  border-radius: var(--lum-radius-s);
+  background: none;
+  color: var(--lum-text);
+  font-family: var(--lum-font);
+  font-size: var(--lum-fs-s);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lui-ver-item:hover {
+  background: var(--lum-bg-3);
+}
+
+.lui-ver-item.lui-current .lui-ver-itemname {
+  color: var(--lum-accent);
+}
+
+.lui-ver-apply {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-2);
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lui-ver-itemname {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lui-ver-itemmeta {
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-faint);
+  flex: 0 0 auto;
+}
+
+.lui-ver-del {
+  width: 20px;
+  height: 20px;
+  color: var(--lum-text-faint);
+}
+
+.lui-ver-del:hover {
+  color: var(--lum-danger);
+}
+
+.lui-ver-actions {
+  display: flex;
+  gap: var(--lum-sp-2);
+  margin-top: var(--lum-sp-2);
+}
+
+.lui-ver-actions .lui-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.lui-ver-note,
+.lui-ver-empty {
+  margin-top: var(--lum-sp-2);
+  font-size: var(--lum-fs-xs);
+  line-height: 1.6;
+  color: var(--lum-text-dim);
+}
+
+/* The filename takes the space between the colour dot and the date, so a
+   labelled card and an unlabelled one start their name at the same place. */
+.lui-card-name .lui-card-file {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Row actions are a strip of equals; the destructive one is named in the
+   danger colour but does not carry a red outline until it is aimed at. */
+.lui-catmgr-acts .lui-btn-danger {
+  border-color: var(--lum-border);
+  background: transparent;
+}
+
+.lui-catmgr-acts .lui-btn-danger:hover {
+  background: var(--lum-danger);
+  border-color: var(--lum-danger);
+  color: var(--lum-bg-0);
+}
+
+/* Checkbox groups inside a labelled dialog row line up with the controls. */
+.lui-check-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* A checkbox group is taller than one control row: its label sits on the
+   first line rather than floating in the middle of the group. */
+.lui-modal .lui-field:has(> .lui-check-group) {
+  align-items: flex-start;
+}
+
+.lui-modal .lui-field:has(> .lui-check-group) > .lui-field-label {
+  padding-top: 5px;
+}
+
+/* Counts stay on the right edge whether the bar is one row or two. */
+.lui-lib-counts {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-3);
+  margin-left: auto;
+  flex: 0 0 auto;
+}

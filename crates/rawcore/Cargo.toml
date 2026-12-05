@@ -1,0 +1,19 @@
+[package]
+name = "rawcore"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rawler = { version = "0.7", default-features = false }
+wasm-bindgen = "=0.2.122"
+uuid = { version = "1", features = ["js"] }
+getrandom = { version = "0.3", features = ["wasm_js"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff"] }
+# Direct dependency for the streaming PNG scanline writer (docs/export-scaling.md).
+# Same version the `image` feature already pulls in, so nothing is duplicated.
+png = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

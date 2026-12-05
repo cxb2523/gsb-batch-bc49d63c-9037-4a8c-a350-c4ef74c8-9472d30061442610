@@ -1,0 +1,181 @@
+/* Detail, Lens, Colour balance and Proof sections
+   (web/src/ui/detail.ts, lens.ts, colorwheels.ts, output.ts).
+   Tokens only — no literal colours except the three primary hues the colour
+   pads are made of, which ARE the control. Every class is prefixed so it
+   cannot collide with another module's panel styling. */
+
+/* --- shared: a small group of rows that belongs together ----------------- */
+
+.lui-optics-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-sp-2);
+  padding: var(--lum-sp-2) 0 0;
+  border-top: 1px solid var(--lum-hairline);
+}
+
+.lui-optics-group-title {
+  font-size: var(--lum-fs-xs);
+  letter-spacing: var(--lum-ls-caps);
+  text-transform: uppercase;
+  color: var(--lum-text-faint);
+}
+
+/* The measured readout under a section: what the current settings actually
+   come to, in the units the photographer works in. Monospace, because these
+   are numbers meant to be compared. */
+.lui-optics-readout {
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  letter-spacing: 0;
+  color: var(--lum-text-dim);
+  background: var(--lum-bg-2);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius-s);
+  padding: var(--lum-sp-2);
+  overflow-wrap: anywhere;
+}
+
+.lui-optics-note {
+  font-size: var(--lum-fs-xs);
+  line-height: 1.45;
+  color: var(--lum-text-faint);
+}
+
+/* --- colour balance: the three wheels ------------------------------------ */
+
+.lui-cw-wheels {
+  display: flex;
+  gap: var(--lum-sp-2);
+  justify-content: space-between;
+}
+
+.lui-cw-wheel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lum-sp-1);
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.lui-cw-name {
+  font-size: var(--lum-fs-xs);
+  letter-spacing: var(--lum-ls-caps);
+  text-transform: uppercase;
+  color: var(--lum-text-dim);
+}
+
+/* The pad IS the wheel: a hue circle with the three printing primaries where
+   an enlarger head puts them, and a dot that says how far the light has been
+   filtered from neutral. */
+.lui-cw-pad {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  border: 1px solid var(--lum-border-strong);
+  cursor: crosshair;
+  touch-action: none;
+  background:
+    radial-gradient(circle at 50% 50%,
+      rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.15) 62%, rgba(0, 0, 0, 0.6) 100%),
+    /* Clockwise from the right, which is where the red axis of the pad points;
+       the order runs the other way round the circle because screen y is down.
+       Red, magenta, blue, cyan, green, yellow — the printing primaries and
+       their complements, where an enlarger head puts them. */
+    conic-gradient(from 90deg,
+      #e05a4e 0deg, #b45ec2 60deg, #5a7fd0 120deg,
+      #45b8bd 180deg, #63c05a 240deg, #d8c24a 300deg, #e05a4e 360deg);
+}
+
+.lui-cw-pad::after {
+  /* the neutral point, so "no filtration" is visible without reading numbers */
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 50%;
+  background: var(--lum-text-faint);
+}
+
+.lui-cw-dot {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: var(--lum-shadow-soft);
+  pointer-events: none;
+}
+
+.lui-cw-value {
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  letter-spacing: 0;
+  color: var(--lum-text-faint);
+  white-space: nowrap;
+}
+
+/* --- colour balance: the eight-range editor ------------------------------ */
+
+.lui-cw-bands {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+}
+
+.lui-cw-band {
+  height: 20px;
+  border: 1px solid transparent;
+  border-radius: var(--lum-radius-s);
+  cursor: pointer;
+  padding: 0;
+  transition: transform var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-cw-band:hover { transform: translateY(-1px); }
+
+.lui-cw-band.lui-active {
+  border-color: var(--lum-accent);
+  box-shadow: 0 0 0 2px var(--lum-accent-glow);
+}
+
+/* A band that carries an adjustment says so, even when another one is open. */
+.lui-cw-band.lui-edited::after {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 4px;
+  margin: 15px auto 0;
+  border-radius: 50%;
+  background: var(--lum-accent);
+}
+
+/* --- lens / proof: state lines ------------------------------------------- */
+
+.lui-lens-profile,
+.lui-out-state {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--lum-sp-2);
+  min-height: 22px;
+}
+
+.lui-lens-profile-label,
+.lui-out-state-label {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-dim);
+}
+
+.lui-lens-profile-value,
+.lui-out-state-value {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-faint);
+  text-align: right;
+}

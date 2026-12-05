@@ -1,0 +1,1769 @@
+/* lumiere UI module stylesheet. All classes prefixed lui-.
+   Colors and sizes come from web/src/styles/tokens.css custom properties.
+   Exceptions, defined once below on .lui-app: the histogram / tone-curve
+   channel identity colors (a red, a green and a blue do not exist in the
+   token palette), translucent black scrims (crop shade, busy overlay), and
+   the select chevron glyph (a data URI cannot reference custom properties). */
+
+/* ------------------------------------------------------------------ */
+/* root layout                                                        */
+/* ------------------------------------------------------------------ */
+
+.lui-app {
+  --lui-chan-r: #b2453a;
+  --lui-chan-g: #4f9145;
+  --lui-chan-b: #4c6cb8;
+  --lui-scrim: rgba(4, 3, 2, 0.55);
+  --lui-scrim-heavy: rgba(4, 3, 2, 0.72);
+  --lui-chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none' stroke='%2396928a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='m4.1 6.1 3.9 3.8 3.9-3.8'/></svg>");
+
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--lum-bg-0);
+  color: var(--lum-text);
+  font-family: var(--lum-font);
+  font-size: var(--lum-fs-m);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  /* no double-tap zoom, no page-level gestures on app chrome */
+  touch-action: manipulation;
+}
+
+/* Dragging a thumbnail must not produce a browser drag ghost. */
+.lui-app img {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Chrome never shows a text caret; only real text fields do. */
+.lui-app input,
+.lui-app textarea {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+.lui-app button,
+.lui-app select,
+.lui-app label {
+  cursor: pointer;
+}
+
+/* One focus ring for the whole app: a hairline amber halo, never the
+   browser's default outline. */
+.lui-app :focus {
+  outline: none;
+}
+
+.lui-app :focus-visible {
+  outline: 1.5px solid var(--lum-ring);
+  outline-offset: 2px;
+}
+
+.lui-app.lui-dropping::after {
+  content: 'Drop to open';
+  position: absolute;
+  inset: var(--lum-sp-3);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lui-scrim);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  border: 1.5px dashed var(--lum-accent);
+  border-radius: var(--lum-radius-l);
+  color: var(--lum-accent);
+  font-size: var(--lum-fs-l);
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+
+.lui-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+/* One scrollbar for every scrolling surface in the app — panels, rail,
+   library grid, filmstrip, dialogs. No default browser chrome anywhere.
+   The thumb is a translucent overlay bar so it reads on any surface. */
+.lui-app *::-webkit-scrollbar {
+  width: var(--lum-scrollbar-w);
+  height: var(--lum-scrollbar-w);
+}
+
+.lui-app *::-webkit-scrollbar-track,
+.lui-app *::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.lui-app *::-webkit-scrollbar-thumb {
+  background: var(--lum-scrollbar);
+  border-radius: 99px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+.lui-app *::-webkit-scrollbar-thumb:hover {
+  background: var(--lum-scrollbar-hover);
+  background-clip: padding-box;
+}
+
+/* Firefox fallback (no ::-webkit pseudo elements there). */
+.lui-app * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--lum-scrollbar) transparent;
+}
+
+/* Scrolling never chains to a parent or rubber-bands the page. */
+.lui-rail-scroll,
+.lui-panel-scroll,
+.lui-lib-scroll,
+.lui-strip-scroll,
+.lui-modal {
+  overscroll-behavior: contain;
+}
+
+/* icons */
+
+.lui-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.lui-icon svg {
+  display: block;
+}
+
+/* ------------------------------------------------------------------ */
+/* top bar                                                            */
+/* ------------------------------------------------------------------ */
+
+.lui-topbar {
+  height: var(--lum-topbar-h);
+  flex: 0 0 var(--lum-topbar-h);
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-2);
+  padding: 0 var(--lum-sp-4);
+  background: var(--lum-bg-1);
+  border-bottom: 1px solid var(--lum-border);
+  box-shadow: inset 0 1px 0 var(--lum-highlight);
+}
+
+.lui-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: var(--lum-sp-2);
+}
+
+.lui-title-lamp {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lum-accent);
+  box-shadow: 0 0 10px 2px var(--lum-accent-glow);
+}
+
+.lui-title-word {
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-m);
+  color: var(--lum-text);
+  letter-spacing: 0.12em;
+}
+
+.lui-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--lum-hairline);
+  flex: 0 0 1px;
+}
+
+.lui-spacer {
+  flex: 1;
+}
+
+.lui-zoom-read {
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-dim);
+  min-width: 46px;
+  padding-left: 2px;
+  text-align: right;
+  letter-spacing: -0.01em;
+}
+
+/* ------------------------------------------------------------------ */
+/* buttons                                                            */
+/* ------------------------------------------------------------------ */
+
+.lui-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  border: 1px solid var(--lum-border);
+  background: var(--lum-bg-2);
+  color: var(--lum-text);
+  font-family: var(--lum-font);
+  font-size: var(--lum-fs-s);
+  line-height: 1;
+  padding: 0 10px;
+  border-radius: var(--lum-radius);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--lum-dur-1) var(--lum-ease),
+    border-color var(--lum-dur-1) var(--lum-ease),
+    color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-btn .lui-icon {
+  color: var(--lum-text-dim);
+  transition: color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-btn:hover {
+  background: var(--lum-bg-3);
+  border-color: var(--lum-border-strong);
+}
+
+.lui-btn:hover .lui-icon {
+  color: var(--lum-text);
+}
+
+.lui-btn:active {
+  background: var(--lum-bg-1);
+}
+
+.lui-btn.lui-active {
+  color: var(--lum-accent);
+  border-color: var(--lum-accent-dim);
+  background: var(--lum-bg-3);
+}
+
+.lui-btn.lui-active .lui-icon {
+  color: var(--lum-accent);
+}
+
+/* icon-only and quiet variants sit flush until hovered */
+
+.lui-btn-icon {
+  width: 28px;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+}
+
+.lui-btn-quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--lum-text-dim);
+}
+
+.lui-btn-quiet:hover {
+  color: var(--lum-text);
+}
+
+.lui-btn-small {
+  height: 24px;
+  padding: 0 8px;
+  font-size: var(--lum-fs-xs);
+}
+
+.lui-btn-accent {
+  background: var(--lum-accent);
+  border-color: var(--lum-accent);
+  color: var(--lum-bg-0);
+  font-weight: 600;
+  box-shadow: var(--lum-shadow-soft);
+}
+
+.lui-btn-accent .lui-icon,
+.lui-btn-accent:hover .lui-icon {
+  color: var(--lum-bg-0);
+}
+
+.lui-btn-accent:hover {
+  background: var(--lum-accent);
+  border-color: var(--lum-accent);
+  filter: brightness(1.08);
+}
+
+.lui-btn-wide {
+  width: 100%;
+  margin-top: var(--lum-sp-3);
+}
+
+.lui-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--lum-sp-2);
+  margin-top: var(--lum-sp-3);
+}
+
+/* ------------------------------------------------------------------ */
+/* left rail: film stocks + presets                                   */
+/* ------------------------------------------------------------------ */
+
+.lui-rail {
+  width: var(--lum-rail-w);
+  flex: 0 0 var(--lum-rail-w);
+  background: var(--lum-bg-1);
+  border-right: 1px solid var(--lum-border);
+  min-height: 0;
+  display: flex;
+}
+
+.lui-rail-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: var(--lum-sp-5);
+}
+
+.lui-rail-head {
+  padding: var(--lum-sp-4) var(--lum-sp-4) var(--lum-sp-2);
+  font-size: var(--lum-fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--lum-ls-caps);
+  color: var(--lum-text-faint);
+}
+
+.lui-rail-head + .lui-rail-head,
+.lui-preset-list + .lui-rail-head {
+  margin-top: var(--lum-sp-3);
+}
+
+.lui-rail-group {
+  padding: var(--lum-sp-3) var(--lum-sp-4) var(--lum-sp-1);
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-dim);
+  letter-spacing: 0.05em;
+}
+
+.lui-stock {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lum-sp-2);
+  width: 100%;
+  border: none;
+  border-left: 2px solid transparent;
+  background: none;
+  color: var(--lum-text);
+  font-family: var(--lum-font);
+  font-size: var(--lum-fs-s);
+  text-align: left;
+  padding: 6px var(--lum-sp-4) 6px calc(var(--lum-sp-4) - 2px);
+  cursor: pointer;
+  transition: background var(--lum-dur-1) var(--lum-ease),
+    border-color var(--lum-dur-1) var(--lum-ease),
+    color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-stock:hover {
+  background: var(--lum-bg-2);
+}
+
+.lui-stock.lui-active {
+  background: linear-gradient(90deg, var(--lum-accent-glow), transparent 65%),
+    var(--lum-bg-2);
+  border-left-color: var(--lum-accent);
+  color: var(--lum-accent);
+}
+
+.lui-stock-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lui-stock-info {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-2);
+  flex: 0 0 auto;
+}
+
+.lui-stock-iso {
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-faint);
+  min-width: 28px;
+  text-align: right;
+}
+
+.lui-stock.lui-active .lui-stock-iso {
+  color: var(--lum-accent-dim);
+}
+
+.lui-badge {
+  font-family: var(--lum-font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.07em;
+  padding: 1.5px 5px;
+  border-radius: 3px;
+  border: 1px solid var(--lum-border-strong);
+  color: var(--lum-text-dim);
+  min-width: 34px;
+  text-align: center;
+}
+
+.lui-badge-slide {
+  color: var(--lum-info);
+  border-color: var(--lum-info);
+}
+
+.lui-badge-bw {
+  color: var(--lum-text);
+  border-color: var(--lum-text-faint);
+}
+
+.lui-badge-digital {
+  color: var(--lum-text-faint);
+}
+
+/* presets */
+
+.lui-preset-save {
+  display: flex;
+  gap: var(--lum-sp-2);
+  padding: var(--lum-sp-1) var(--lum-sp-4) var(--lum-sp-2);
+}
+
+.lui-preset-save .lui-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.lui-preset-list {
+  padding: var(--lum-sp-1) 0;
+}
+
+.lui-preset {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-1);
+  padding: 0 var(--lum-sp-4);
+  transition: background var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-preset:hover {
+  background: var(--lum-bg-2);
+}
+
+.lui-preset-name {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  color: var(--lum-text);
+  font-family: var(--lum-font);
+  font-size: var(--lum-fs-s);
+  text-align: left;
+  padding: 6px 0;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-preset-name:hover {
+  color: var(--lum-accent);
+}
+
+.lui-preset-tag {
+  font-family: var(--lum-font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
+  color: var(--lum-text-faint);
+}
+
+.lui-preset-del {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  color: var(--lum-text-faint);
+  line-height: 1;
+  padding: 4px;
+  border-radius: var(--lum-radius-s);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--lum-dur-1) var(--lum-ease),
+    color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-preset:hover .lui-preset-del,
+.lui-preset-del:focus-visible {
+  opacity: 1;
+}
+
+.lui-preset-del:hover {
+  color: var(--lum-danger);
+}
+
+.lui-preset-io {
+  display: flex;
+  gap: var(--lum-sp-2);
+  padding: var(--lum-sp-2) var(--lum-sp-4);
+}
+
+/* ------------------------------------------------------------------ */
+/* center stage                                                       */
+/* ------------------------------------------------------------------ */
+
+.lui-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--lum-stage);
+  overflow: hidden;
+}
+
+/* The print floats on the stage with air on every side: the canvas is the
+   viewport, inset from the tool columns. index.ts measures the canvas (not
+   the stage) so the GL viewport and the fit math follow this inset. */
+.lui-stage-canvas {
+  position: absolute;
+  left: var(--lum-stage-inset);
+  top: var(--lum-stage-inset);
+  /* explicit size: a positioned replaced element takes its intrinsic width
+     when both offsets are set and width is auto, so `inset` alone leaves the
+     canvas at 300x150 */
+  width: calc(100% - 2 * var(--lum-stage-inset));
+  height: calc(100% - 2 * var(--lum-stage-inset));
+  display: block;
+}
+
+.lui-stage.lui-space {
+  cursor: grab;
+}
+
+.lui-stage.lui-panning {
+  cursor: grabbing;
+}
+
+/* empty state: the darkroom before the print — safelight lamp, wordmark,
+   quiet keyboard cheatsheet. No box; the composition floats on the stage. */
+
+.lui-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.lui-empty-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--lum-sp-6);
+}
+
+.lui-empty-lamp {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--lum-accent);
+  box-shadow: 0 0 28px 8px var(--lum-accent-glow), 0 0 4px 1px var(--lum-accent-glow);
+  margin-bottom: var(--lum-sp-4);
+  animation: lui-lamp 4.5s ease-in-out infinite;
+}
+
+@keyframes lui-lamp {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+
+.lui-empty-title {
+  font-family: var(--lum-font-mono);
+  font-size: 21px;
+  letter-spacing: 0.3em;
+  margin-right: -0.3em; /* optically recenter the letterspaced word */
+  color: var(--lum-text);
+  margin-bottom: var(--lum-sp-2);
+}
+
+.lui-empty-sub {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-dim);
+  margin-bottom: var(--lum-sp-6);
+}
+
+/* Two key/description column pairs; subgrid keeps every key chip on the same
+   right edge and every description on the same left edge. */
+.lui-keys {
+  display: grid;
+  grid-template-columns: max-content max-content max-content max-content;
+  gap: 7px var(--lum-sp-5);
+  justify-content: center;
+  align-items: center;
+}
+
+.lui-key-pair {
+  display: grid;
+  grid-column: span 2;
+  grid-template-columns: subgrid;
+  align-items: center;
+  gap: var(--lum-sp-3);
+  text-align: left;
+}
+
+.lui-key-pair .lui-key {
+  justify-self: end;
+}
+
+.lui-key {
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-dim);
+  white-space: nowrap;
+  background: var(--lum-bg-1);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius-s);
+  box-shadow: inset 0 1px 0 var(--lum-highlight);
+  padding: 2px 7px;
+}
+
+.lui-key-desc {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-faint);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ */
+/* right panel + accordion sections                                   */
+/* ------------------------------------------------------------------ */
+
+.lui-panel {
+  width: var(--lum-panel-w);
+  flex: 0 0 var(--lum-panel-w);
+  background: var(--lum-bg-1);
+  border-left: 1px solid var(--lum-border);
+  min-height: 0;
+  display: flex;
+}
+
+.lui-panel-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: var(--lum-sp-6);
+}
+
+.lui-section {
+  border-bottom: 1px solid var(--lum-border);
+}
+
+/* Uniform section rhythm: a 34 px header band, a 16 px body gutter, and
+   12 px between control rows. Everything in the panel measures off these. */
+.lui-section-head {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-2);
+  width: 100%;
+  height: 34px;
+  border: none;
+  background: none;
+  color: var(--lum-text-dim);
+  font-family: var(--lum-font);
+  font-size: var(--lum-fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--lum-ls-caps);
+  text-align: left;
+  padding: 0 var(--lum-sp-4);
+  cursor: pointer;
+  transition: color var(--lum-dur-1) var(--lum-ease),
+    background var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-section-head:hover {
+  color: var(--lum-text);
+  background: var(--lum-bg-2);
+}
+
+/* An open section's title carries a touch more presence than a closed one. */
+.lui-section:not(.lui-closed) > .lui-section-head .lui-section-title {
+  color: var(--lum-text);
+}
+
+/* Header-mounted controls (Light's Auto tone, the Basic/Full toggle) live in
+   one group at the far end of the header band. */
+.lui-section-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--lum-sp-2);
+  margin-left: auto;
+}
+
+.lui-section-action {
+  letter-spacing: 0.04em;
+}
+
+.lui-auto-btn {
+  padding: 2px var(--lum-sp-2);
+  font-size: var(--lum-fs-xs);
+  font-weight: 600;
+  color: var(--lum-text-dim);
+  background: var(--lum-bg-2);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius-s);
+  cursor: pointer;
+  transition: color var(--lum-dur-1) var(--lum-ease),
+    border-color var(--lum-dur-1) var(--lum-ease),
+    background var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-auto-btn:hover {
+  color: var(--lum-accent);
+  border-color: var(--lum-accent-dim);
+  background: var(--lum-bg-3);
+}
+
+.lui-section-chev {
+  color: var(--lum-text-faint);
+  transform: rotate(90deg);
+  transition: transform var(--lum-dur-2) var(--lum-ease);
+}
+
+.lui-closed .lui-section-chev {
+  transform: rotate(0deg);
+}
+
+/* open/close animates height via the 0fr/1fr grid track */
+
+.lui-section-wrap {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--lum-dur-2) var(--lum-ease);
+}
+
+.lui-closed .lui-section-wrap {
+  grid-template-rows: 0fr;
+}
+
+.lui-section-body {
+  overflow: hidden;
+  min-height: 0;
+  padding: 2px var(--lum-sp-4) var(--lum-sp-3);
+  visibility: visible;
+  transition: visibility var(--lum-dur-2);
+}
+
+.lui-closed .lui-section-body {
+  visibility: hidden;
+}
+
+.lui-subhead {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--lum-fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--lum-ls-caps);
+  color: var(--lum-text-faint);
+  margin: var(--lum-sp-3) 0 2px;
+}
+
+/* ------------------------------------------------------------------ */
+/* progressive disclosure: Basic / Full per section                   */
+/* ------------------------------------------------------------------ */
+
+/* The fold itself. Nothing is removed from the app — a Basic section simply
+   stops drawing the controls outside its Basic set (help.ts BASIC_CONTROLS). */
+.lui-section.lui-basic .lui-full-only {
+  display: none;
+}
+
+/* Quiet until wanted: the toggle reads as a caption in the header band and
+   only picks up contrast on hover, so it never competes with the title. */
+.lui-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--lum-fs-xs);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--lum-text-faint);
+  padding: 2px 5px 2px 6px;
+  border-radius: var(--lum-radius-s);
+  cursor: pointer;
+  transition: color var(--lum-dur-1) var(--lum-ease),
+    background var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-section-head:hover .lui-more {
+  color: var(--lum-text-dim);
+}
+
+.lui-more:hover {
+  color: var(--lum-accent);
+  background: var(--lum-bg-3);
+}
+
+.lui-more.lui-active {
+  color: var(--lum-text-dim);
+}
+
+.lui-more-chev {
+  color: inherit;
+  transition: transform var(--lum-dur-2) var(--lum-ease);
+}
+
+.lui-more.lui-active .lui-more-chev {
+  transform: rotate(180deg);
+}
+
+/* A folded-away control that is no longer at its default is announced by a
+   count on the toggle: Basic hides controls, never edits. */
+.lui-more-count {
+  display: none;
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--lum-bg-0);
+  background: var(--lum-accent);
+  border-radius: 99px;
+  padding: 2px 4px;
+  margin-left: 1px;
+}
+
+.lui-more-count.lui-on {
+  display: inline-block;
+}
+
+/* ------------------------------------------------------------------ */
+/* self-explaining controls: info affordance + help popover           */
+/* ------------------------------------------------------------------ */
+
+/* Label and its "i" travel together; the rest of the row lays out as before. */
+.lui-ctl-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lui-field > .lui-ctl-head {
+  flex: 0 0 auto;
+}
+
+.lui-info {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--lum-text-faint);
+  border-radius: 50%;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--lum-dur-1) var(--lum-ease),
+    color var(--lum-dur-1) var(--lum-ease);
+}
+
+/* A panel at rest is sliders and numbers, not a field of icons. Entering a
+   section fades every affordance in far enough to be discovered; the row under
+   the pointer brings its own to full strength. */
+.lui-section-body:hover .lui-info,
+.lui-subhead:hover .lui-info {
+  opacity: 0.4;
+}
+
+.lui-slider:hover .lui-info,
+.lui-field:hover .lui-info,
+.lui-subhead:hover .lui-info,
+.lui-info:focus-visible,
+.lui-info.lui-active {
+  opacity: 1;
+}
+
+.lui-info:hover,
+.lui-info.lui-active {
+  color: var(--lum-accent);
+}
+
+.lui-pop {
+  position: fixed;
+  z-index: 80;
+  width: min(268px, calc(100vw - 24px));
+  background: var(--lum-bg-2);
+  border: 1px solid var(--lum-border-strong);
+  border-radius: var(--lum-radius-l);
+  box-shadow: var(--lum-shadow-pop), inset 0 1px 0 var(--lum-highlight);
+  padding: 11px 13px 12px;
+  pointer-events: auto;
+}
+
+/* A small notch pointing back at the affordance, tracking it vertically even
+   when the card had to be clamped inside the viewport. */
+.lui-pop::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--lui-pop-arrow, 50%) - 4px);
+  right: -4.5px;
+  width: 8px;
+  height: 8px;
+  background: var(--lum-bg-2);
+  border-right: 1px solid var(--lum-border-strong);
+  border-top: 1px solid var(--lum-border-strong);
+  transform: rotate(45deg);
+}
+
+.lui-pop.lui-pop-right::after {
+  right: auto;
+  left: -4.5px;
+  border-right: none;
+  border-top: none;
+  border-left: 1px solid var(--lum-border-strong);
+  border-bottom: 1px solid var(--lum-border-strong);
+}
+
+.lui-pop-title {
+  font-size: var(--lum-fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--lum-ls-caps);
+  color: var(--lum-accent);
+  margin-bottom: 5px;
+}
+
+.lui-pop-line {
+  font-size: var(--lum-fs-s);
+  line-height: 1.5;
+  color: var(--lum-text);
+}
+
+/* The measured half: same size, dimmer, monospaced numerals — it reads as an
+   instrument reading rather than more prose. */
+.lui-pop-phys {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--lum-hairline);
+  font-size: var(--lum-fs-s);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: var(--lum-text-dim);
+}
+
+.lui-disabled {
+  opacity: 0.38;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* sliders                                                            */
+/* ------------------------------------------------------------------ */
+
+.lui-slider {
+  padding: 6px 0;
+}
+
+.lui-slider-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--lum-sp-2);
+  margin-bottom: 1px;
+}
+
+.lui-slider-label {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-dim);
+  transition: color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-slider:hover .lui-slider-label,
+.lui-slider.lui-dragging .lui-slider-label {
+  color: var(--lum-text);
+}
+
+.lui-slider-value {
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text);
+  letter-spacing: -0.01em;
+}
+
+.lui-slider.lui-dragging .lui-slider-value {
+  color: var(--lum-accent);
+}
+
+.lui-slider-null .lui-slider-value {
+  color: var(--lum-text-faint);
+  font-style: italic;
+}
+
+.lui-slider-track {
+  position: relative;
+  height: 18px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.lui-slider-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  height: 2px;
+  background: var(--lum-border-strong);
+  border-radius: 1px;
+}
+
+.lui-slider-fill {
+  position: absolute;
+  top: 8px;
+  height: 2px;
+  background: var(--lum-accent-dim);
+  border-radius: 1px;
+  transition: background var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-slider:hover .lui-slider-fill,
+.lui-slider.lui-dragging .lui-slider-fill {
+  background: var(--lum-accent);
+}
+
+.lui-slider-thumb {
+  position: absolute;
+  top: 9px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--lum-text);
+  box-shadow: 0 0 0 2px var(--lum-bg-1);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: transform var(--lum-dur-1) var(--lum-ease),
+    background var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-slider:hover .lui-slider-thumb {
+  background: var(--lum-accent);
+  transform: translate(-50%, -50%) scale(1.2);
+}
+
+.lui-slider.lui-dragging .lui-slider-thumb {
+  background: var(--lum-accent);
+  transform: translate(-50%, -50%) scale(1.35);
+}
+
+.lui-slider-null .lui-slider-thumb {
+  background: var(--lum-text-faint);
+}
+
+/* ------------------------------------------------------------------ */
+/* fields (label + select / input / segmented rows)                   */
+/* ------------------------------------------------------------------ */
+
+.lui-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lum-sp-2);
+  padding: 6px 0;
+  min-height: 34px;
+}
+
+.lui-field-label {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-dim);
+  flex: 0 0 auto;
+}
+
+/* stacked variant: label above a full-width control (segmented rows) */
+
+.lui-field-col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.lui-select {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  max-width: 176px;
+  border: 1px solid var(--lum-border);
+  background: var(--lum-bg-2) var(--lui-chevron) no-repeat right 8px center;
+  color: var(--lum-text);
+  font-family: var(--lum-font);
+  font-size: var(--lum-fs-s);
+  padding: 5px 26px 5px 9px;
+  border-radius: var(--lum-radius);
+  cursor: pointer;
+  transition: border-color var(--lum-dur-1) var(--lum-ease),
+    background-color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-select:hover {
+  border-color: var(--lum-border-strong);
+  background-color: var(--lum-bg-3);
+}
+
+/* Segmented control — one definition for the whole app (panel, dialog,
+   topbar view switcher and library filter bar all use this). */
+.lui-seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--lum-bg-2);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  flex: 0 0 auto;
+}
+
+.lui-seg-btn {
+  appearance: none;
+  flex: 1;
+  border: none;
+  background: none;
+  color: var(--lum-text-dim);
+  font-family: var(--lum-font);
+  font-size: var(--lum-fs-xs);
+  line-height: 1;
+  padding: 6px 8px;
+  border-radius: var(--lum-radius-s);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--lum-dur-1) var(--lum-ease),
+    color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-seg-btn:hover {
+  color: var(--lum-text);
+  background: var(--lum-bg-3);
+}
+
+.lui-seg-btn.lui-active,
+.lui-seg-btn.lui-active:hover {
+  background: linear-gradient(var(--lum-bg-3), var(--lum-bg-2));
+  color: var(--lum-accent);
+  box-shadow: inset 0 1px 0 var(--lum-highlight), var(--lum-shadow-soft),
+    inset 0 0 0 1px var(--lum-accent-glow);
+}
+
+.lui-input {
+  appearance: none;
+  border: 1px solid var(--lum-border);
+  background: var(--lum-bg-2);
+  color: var(--lum-text);
+  font-family: var(--lum-font);
+  font-size: var(--lum-fs-s);
+  padding: 5px 9px;
+  border-radius: var(--lum-radius);
+  min-width: 0;
+  user-select: text;
+  -webkit-user-select: text;
+  transition: border-color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-input:focus {
+  outline: none;
+  border-color: var(--lum-accent-dim);
+}
+
+.lui-input-mono {
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.lui-input.lui-invalid {
+  border-color: var(--lum-danger);
+}
+
+.lui-field .lui-input {
+  flex: 1;
+  max-width: 176px;
+}
+
+/* ------------------------------------------------------------------ */
+/* process section (development chemistry)                            */
+/* ------------------------------------------------------------------ */
+
+.lui-process-info {
+  margin-top: var(--lum-sp-3);
+  padding-top: var(--lum-sp-3);
+  border-top: 1px solid var(--lum-border);
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-xs);
+  line-height: 1.6;
+}
+
+.lui-process-time {
+  color: var(--lum-text);
+}
+
+.lui-process-hint {
+  color: var(--lum-text-faint);
+}
+
+/* ------------------------------------------------------------------ */
+/* histogram                                                          */
+/* ------------------------------------------------------------------ */
+
+.lui-hist {
+  padding: var(--lum-sp-3) var(--lum-sp-4) var(--lum-sp-3);
+  border-bottom: 1px solid var(--lum-border);
+}
+
+/* The plot is a recessed well, not a bordered widget: one inset hairline,
+   no frame, so the trace reads as the instrument's own surface. */
+.lui-hist-plot {
+  position: relative;
+  border-radius: var(--lum-radius-s);
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--lum-hairline);
+}
+
+.lui-hist-canvas {
+  display: block;
+  width: 100%;
+  height: 104px;
+  background: var(--lum-stage);
+}
+
+/* Clipping markers: a corner wedge that fades in when an endpoint is hit. */
+.lui-hist-clip {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--lum-dur-2) var(--lum-ease);
+}
+
+.lui-hist-clip.lui-on {
+  opacity: 1;
+}
+
+.lui-hist-clip-low {
+  left: 0;
+  bottom: 0;
+  background: var(--lum-info);
+  clip-path: polygon(0 0, 0 100%, 100% 100%);
+}
+
+.lui-hist-clip-high {
+  right: 0;
+  top: 0;
+  background: var(--lum-danger);
+  clip-path: polygon(100% 0, 0 0, 100% 100%);
+}
+
+.lui-hist-meta,
+.lui-hist-exif {
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-xs);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lui-hist-meta {
+  margin-top: 9px;
+  color: var(--lum-text-dim);
+}
+
+.lui-hist-exif {
+  margin-top: 3px;
+  color: var(--lum-text-faint);
+}
+
+/* ------------------------------------------------------------------ */
+/* tone curve editor                                                  */
+/* ------------------------------------------------------------------ */
+
+.lui-curve {
+  margin-top: var(--lum-sp-3);
+}
+
+/* Under its own subhead the editor needs less air above it than it does
+   sitting directly under a slider. */
+.lui-curve-box .lui-curve {
+  margin-top: 6px;
+}
+
+.lui-curve-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--lum-bg-2);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  margin-bottom: 6px;
+}
+
+.lui-curve-tab {
+  appearance: none;
+  flex: 1;
+  border: none;
+  background: none;
+  color: var(--lum-text-dim);
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  padding: 5px 0;
+  border-radius: var(--lum-radius-s);
+  cursor: pointer;
+  transition: background var(--lum-dur-1) var(--lum-ease),
+    color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-curve-tab:hover {
+  color: var(--lum-text);
+  background: var(--lum-bg-3);
+}
+
+.lui-curve-tab.lui-active {
+  background: linear-gradient(var(--lum-bg-3), var(--lum-bg-2));
+  color: var(--lum-accent);
+  box-shadow: inset 0 1px 0 var(--lum-highlight), var(--lum-shadow-soft);
+}
+
+.lui-curve-tab-r.lui-active { color: var(--lui-chan-r); }
+.lui-curve-tab-g.lui-active { color: var(--lui-chan-g); }
+.lui-curve-tab-b.lui-active { color: var(--lui-chan-b); }
+
+.lui-curve-svg {
+  display: block;
+  width: 100%;
+  background: var(--lum-stage);
+  border-radius: var(--lum-radius-s);
+  box-shadow: inset 0 0 0 1px var(--lum-hairline);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.lui-curve-hist {
+  fill: rgba(255, 250, 240, 0.09);
+}
+
+.lui-curve-grid {
+  stroke: var(--lum-hairline);
+  stroke-width: 1;
+}
+
+.lui-curve-diag {
+  stroke: var(--lum-border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.lui-curve-path {
+  fill: none;
+  stroke-width: 1.5;
+}
+
+.lui-curve-path-luma { stroke: var(--lum-text); }
+.lui-curve-path-r { stroke: var(--lui-chan-r); }
+.lui-curve-path-g { stroke: var(--lui-chan-g); }
+.lui-curve-path-b { stroke: var(--lui-chan-b); }
+
+.lui-curve-pt {
+  fill: var(--lum-bg-1);
+  stroke: var(--lum-text);
+  stroke-width: 1.5;
+  cursor: grab;
+}
+
+.lui-curve-pt.lui-active {
+  fill: var(--lum-accent);
+  stroke: var(--lum-accent);
+  cursor: grabbing;
+}
+
+/* ------------------------------------------------------------------ */
+/* crop tool overlay                                                  */
+/* ------------------------------------------------------------------ */
+
+/* Matches .lui-stage-canvas exactly: crop.ts expresses overlay geometry in
+   the canvas box, so the two must share the inset. */
+.lui-crop-overlay {
+  position: absolute;
+  inset: var(--lum-stage-inset);
+  z-index: 10;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.lui-crop-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lui-crop-shade {
+  fill: var(--lui-scrim);
+}
+
+.lui-crop-grid {
+  stroke: rgba(255, 250, 240, 0.34);
+  stroke-width: 1;
+}
+
+.lui-crop-border {
+  fill: none;
+  stroke: rgba(255, 250, 240, 0.85);
+  stroke-width: 1;
+}
+
+.lui-crop-move {
+  position: absolute;
+  cursor: move;
+}
+
+/* Handles read as a viewfinder frame, not as dots: corners are L brackets
+   that sit inside the crop edge, mid-edges are short bars. */
+.lui-crop-handle {
+  position: absolute;
+  z-index: 2;
+  background: var(--lum-text);
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px rgba(4, 3, 2, 0.5);
+  transform: translate(-50%, -50%);
+  transition: background var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-crop-handle:hover {
+  background: var(--lum-accent);
+}
+
+.lui-crop-h-n, .lui-crop-h-s {
+  width: 30px;
+  height: 3px;
+  cursor: ns-resize;
+}
+
+.lui-crop-h-e, .lui-crop-h-w {
+  width: 3px;
+  height: 30px;
+  cursor: ew-resize;
+}
+
+.lui-crop-h-nw, .lui-crop-h-ne, .lui-crop-h-se, .lui-crop-h-sw {
+  width: 20px;
+  height: 20px;
+  background: none;
+  box-shadow: none;
+  border-style: solid;
+  border-color: var(--lum-text);
+  border-width: 0;
+}
+
+.lui-crop-h-nw, .lui-crop-h-ne, .lui-crop-h-se, .lui-crop-h-sw {
+  filter: drop-shadow(0 0 1px rgba(4, 3, 2, 0.8));
+}
+
+/* Corner brackets hug the inside of the crop rectangle. */
+.lui-crop-h-nw {
+  border-top-width: 3px; border-left-width: 3px;
+  transform: none; cursor: nwse-resize;
+}
+
+.lui-crop-h-ne {
+  border-top-width: 3px; border-right-width: 3px;
+  transform: translateX(-100%); cursor: nesw-resize;
+}
+
+.lui-crop-h-se {
+  border-bottom-width: 3px; border-right-width: 3px;
+  transform: translate(-100%, -100%); cursor: nwse-resize;
+}
+
+.lui-crop-h-sw {
+  border-bottom-width: 3px; border-left-width: 3px;
+  transform: translateY(-100%); cursor: nesw-resize;
+}
+
+.lui-crop-h-nw:hover, .lui-crop-h-ne:hover,
+.lui-crop-h-se:hover, .lui-crop-h-sw:hover {
+  background: none;
+  border-color: var(--lum-accent);
+}
+
+.lui-crop-aspects {
+  position: absolute;
+  top: var(--lum-sp-4);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  background: var(--lum-bg-1);
+  border: 1px solid var(--lum-border-strong);
+  border-radius: var(--lum-radius-l);
+  box-shadow: var(--lum-shadow-pop), inset 0 1px 0 var(--lum-highlight);
+  padding: var(--lum-sp-1);
+  z-index: 3;
+}
+
+.lui-crop-aspect {
+  appearance: none;
+  border: none;
+  background: none;
+  color: var(--lum-text-dim);
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lum-fs-xs);
+  padding: 4px 9px;
+  border-radius: var(--lum-radius);
+  cursor: pointer;
+  transition: background var(--lum-dur-1) var(--lum-ease),
+    color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-crop-aspect:hover {
+  color: var(--lum-text);
+  background: var(--lum-bg-3);
+}
+
+.lui-crop-aspect.lui-active {
+  color: var(--lum-accent);
+  background: var(--lum-bg-3);
+}
+
+/* ------------------------------------------------------------------ */
+/* export dialog                                                      */
+/* ------------------------------------------------------------------ */
+
+.lui-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lui-scrim-heavy);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.lui-modal {
+  width: 380px;
+  max-height: calc(100% - var(--lum-sp-6) * 2);
+  overflow-y: auto;
+  background: var(--lum-bg-1);
+  border: 1px solid var(--lum-border-strong);
+  border-radius: var(--lum-radius-l);
+  box-shadow: var(--lum-shadow-pop), inset 0 1px 0 var(--lum-highlight);
+  padding: var(--lum-sp-3) var(--lum-sp-5) var(--lum-sp-5);
+}
+
+.lui-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lum-sp-3);
+  margin: 0 calc(-1 * var(--lum-sp-2)) var(--lum-sp-2) 0;
+  padding-bottom: var(--lum-sp-2);
+  border-bottom: 1px solid var(--lum-border);
+}
+
+.lui-modal-title {
+  font-size: var(--lum-fs-l);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--lum-text);
+}
+
+.lui-modal-row {
+  margin: 2px 0;
+}
+
+/* One control column: every label starts at the same x, every control ends
+   at the same x, whatever the control is. */
+.lui-modal .lui-field-label {
+  flex: 0 0 92px;
+}
+
+.lui-modal .lui-field > *:not(.lui-field-label) {
+  flex: 1 1 auto;
+  max-width: none;
+  min-width: 0;
+}
+
+.lui-modal .lui-field-col > .lui-field-label {
+  flex: 0 0 auto;
+}
+
+.lui-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--lum-sp-2);
+  margin-top: var(--lum-sp-4);
+  padding-top: var(--lum-sp-3);
+  border-top: 1px solid var(--lum-border);
+}
+
+/* ------------------------------------------------------------------ */
+/* busy overlay                                                       */
+/* ------------------------------------------------------------------ */
+
+.lui-busy {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lum-sp-3);
+  background: var(--lui-scrim-heavy);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.lui-busy-msg {
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text);
+}
+
+.lui-spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--lum-border-strong);
+  border-top-color: var(--lum-accent);
+  animation: lui-spin 0.8s linear infinite;
+}
+
+@keyframes lui-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ------------------------------------------------------------------ */
+/* toasts                                                             */
+/* ------------------------------------------------------------------ */
+
+/* --lui-toast-lift is set by index.ts so the stack clears the filmstrip
+   when one is showing and drops to the window edge when it is not. */
+.lui-toasts {
+  position: absolute;
+  bottom: calc(var(--lum-sp-5) + var(--lui-toast-lift, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lum-sp-2);
+  pointer-events: none;
+}
+
+.lui-toast {
+  background: var(--lum-bg-2);
+  border: 1px solid var(--lum-border-strong);
+  border-radius: 999px;
+  box-shadow: var(--lum-shadow-pop), inset 0 1px 0 var(--lum-highlight);
+  color: var(--lum-text);
+  font-size: var(--lum-fs-s);
+  padding: 9px var(--lum-sp-4);
+  max-width: 420px;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity var(--lum-dur-2) var(--lum-ease),
+    transform var(--lum-dur-2) var(--lum-ease);
+}
+
+.lui-toast.lui-show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.lui-toast-error {
+  border-color: var(--lum-danger);
+  color: var(--lum-danger);
+}
+
+/* ------------------------------------------------------------------ */
+/* app views: library host + develop center column (integration)      */
+/* ------------------------------------------------------------------ */
+
+/* Center column of the develop view: stage on top, filmstrip below. */
+.lui-center {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lui-strip-host {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Library view fills the space the develop body occupies otherwise. */
+.lui-libhost {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Topbar Library/Develop switcher (uses the shared segmented styling). */
+.lui-view-seg .lui-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+}
+
+.lui-topbar.lui-mode-library .lui-develop-only {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* reduced motion                                                     */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  .lui-app *,
+  .lui-app *::before,
+  .lui-app *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  .lui-spinner {
+    animation-duration: 0.8s !important;
+    animation-iteration-count: infinite !important;
+  }
+}

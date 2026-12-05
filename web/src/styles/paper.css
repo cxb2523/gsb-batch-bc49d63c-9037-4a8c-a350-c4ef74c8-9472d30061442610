@@ -1,0 +1,85 @@
+/* Print section (web/src/ui/paper.ts). Tokens only — no literal colors.
+   Every class is prefixed lui-print- so it cannot collide with another
+   module's panel styling. */
+
+.lui-print .lui-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-sp-3);
+}
+
+.lui-print-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-sp-3);
+}
+
+/* The toning tray: its own group, so a split between two baths reads as one
+   decision rather than five loose rows. */
+.lui-print-toning {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-sp-2);
+  padding: var(--lum-sp-2) 0 0;
+  border-top: 1px solid var(--lum-hairline);
+}
+
+/* A control that is not a control: the paper a colour negative is printed on
+   is decided by the film, so the row states it instead of offering a choice
+   that would do nothing. Same metrics as a select row, dimmer type. */
+.lui-print-fixed {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--lum-sp-2);
+  min-height: 22px;
+}
+
+.lui-print-fixed-label {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-dim);
+}
+
+.lui-print-fixed-value {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text-faint);
+  text-align: right;
+}
+
+/* The datasheet line: monospace, because it is a set of measured numbers and
+   the eye should be able to compare two papers by scanning down them. */
+.lui-print-spec {
+  font-family: var(--lum-font-mono);
+  font-size: var(--lum-fs-xs);
+  letter-spacing: 0;
+  color: var(--lum-text-dim);
+  background: var(--lum-bg-2);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius-s);
+  padding: var(--lum-sp-2);
+  overflow-wrap: anywhere;
+}
+
+.lui-print-hint {
+  font-size: var(--lum-fs-xs);
+  line-height: 1.45;
+  color: var(--lum-text-faint);
+}
+
+.lui-print-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-sp-2);
+}
+
+/* With no paper in the enlarger the section is a single explanatory line and
+   its one action; nothing is greyed out, because nothing is broken. */
+.lui-print-off .lui-print-hint {
+  color: var(--lum-text-dim);
+}
+
+/* The header action carries the state of the whole block, so it gets the
+   accent when a print is being made. */
+.lui-print-toggle {
+  margin-right: var(--lum-sp-1);
+}

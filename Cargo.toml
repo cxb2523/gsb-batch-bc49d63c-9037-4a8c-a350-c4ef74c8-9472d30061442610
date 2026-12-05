@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["crates/rawcore"]
+
+# Vendored rawler 0.7.2 with a minimal wasm32 fix: std::time::Instant::now()
+# panics on wasm32-unknown-unknown and aborted every CR3 (crx) decode in the
+# browser; the vendored copy compiles the debug-only timing out on wasm.
+# See third_party/rawler/LUMIERE-PATCHES.md.
+[patch.crates-io]
+rawler = { path = "third_party/rawler" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

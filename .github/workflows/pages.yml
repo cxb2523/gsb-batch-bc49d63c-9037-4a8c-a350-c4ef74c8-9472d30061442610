@@ -1,0 +1,115 @@
+# Build the app and publish it to GitHub Pages.
+#
+# The wasm decoder is build output and is not committed, so this workflow
+# builds it from source: Rust to wasm32, then wasm-bindgen to generate the JS
+# bindings, then vite. wasm-bindgen's CLI version must match the crate version
+# pinned in crates/rawcore/Cargo.toml or the bindings will not load.
+name: pages
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust with the wasm target
+        run: rustup target add wasm32-unknown-unknown
+
+      # A plain cache rather than rust-cache: the expensive dependency here is
+      # the vendored rawler, which is a PATH dependency, and rust-cache prunes
+      # local-crate artifacts to keep caches small — so the one thing worth
+      # keeping was the one thing being thrown away (measured: 0 s restore,
+      # 3 s save, decoder build unchanged). This keeps the whole target
+      # directory. The key includes the compiler version because artifacts are
+      # not portable across toolchains, and the vendored source, because
+      # patching it invalidates everything built from it. restore-keys let a
+      # dependency bump start from the previous cache instead of cold.
+      - name: Cache cargo and the wasm target directory
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: wasm32-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('third_party/rawler/src/**/*.rs') }}-${{ hashFiles('crates/rawcore/src/**/*.rs') }}
+          restore-keys: |
+            wasm32-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('third_party/rawler/src/**/*.rs') }}-
+            wasm32-${{ hashFiles('Cargo.lock') }}-
+            wasm32-
+
+      # wasm-bindgen ships prebuilt binaries. Building the CLI from source cost
+      # 79 s of every run; the tarball takes about a second. The version must
+      # equal the crate version pinned in Cargo.toml or the generated bindings
+      # will not load, so it is read from there rather than written twice.
+      - name: Install wasm-bindgen-cli
+        run: |
+          set -euo pipefail
+          version=$(grep -m1 'wasm-bindgen = ' crates/rawcore/Cargo.toml \
+            | sed -E 's/.*"=?([0-9.]+)".*/\1/')
+          echo "wasm-bindgen-cli $version"
+          url="https://github.com/rustwasm/wasm-bindgen/releases/download/${version}/wasm-bindgen-${version}-x86_64-unknown-linux-musl.tar.gz"
+          if curl -fsSL "$url" -o wb.tar.gz; then
+            tar -xzf wb.tar.gz --strip-components=1 -C /usr/local/bin \
+              "wasm-bindgen-${version}-x86_64-unknown-linux-musl/wasm-bindgen"
+            rm -f wb.tar.gz
+          else
+            echo "no prebuilt binary for $version; falling back to cargo install"
+            cargo install wasm-bindgen-cli --version "$version" --locked
+          fi
+          wasm-bindgen --version
+
+      - name: Build the decoder
+        run: bash crates/rawcore/build.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build the app
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      # The published site is the landing page at the root with the application
+      # underneath it at /app/, so a visitor lands on the project and clicks
+      # through to run it.
+      - name: Assemble the site
+        run: |
+          mkdir -p site/app
+          cp -R web/dist/. site/app/
+          cp -R site-src/. site/
+          mkdir -p site/images
+          cp -R docs/images/. site/images/ 2>/dev/null || true
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

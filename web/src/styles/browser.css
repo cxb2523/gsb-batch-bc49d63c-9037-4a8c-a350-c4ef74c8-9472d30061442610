@@ -1,0 +1,393 @@
+/* Film & style browser (web/src/ui/browser.ts) — the left rail.
+   Values come from tokens.css. The one exception is the maker palette below:
+   film-canister colours are brand identity, not UI surfaces, so they live here
+   as four documented custom properties (desaturated for the dark UI) instead of
+   being sprinkled through the rules as literals. */
+
+.lui-browser {
+  /* Wider than --lum-rail-w (240px): a two-column live-thumbnail grid needs
+     ~128px per tile. 312px matches --lum-panel-w, so the two tool columns
+     frame the stage symmetrically. */
+  --lui-br-w: 312px;
+  --lui-mk-fuji: #3f7a58;
+  --lui-mk-ilford: #6b6862;
+  --lui-mk-cinestill: #a2453c;
+  --lui-mk-user: #5b7c8c;
+
+  width: var(--lui-br-w);
+  flex: 0 0 var(--lui-br-w);
+  background: var(--lum-bg-1);
+  border-right: 1px solid var(--lum-border);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- tab bar ------------------------------------------------------------ */
+
+.lui-br-tabs {
+  padding: var(--lum-sp-3) var(--lum-sp-3) var(--lum-sp-3);
+  border-bottom: 1px solid var(--lum-border);
+  box-shadow: inset 0 1px 0 var(--lum-highlight);
+  flex: 0 0 auto;
+}
+
+/* The segmented factory ships a label; the two tabs name themselves. */
+.lui-br-tabs .lui-field-label {
+  display: none;
+}
+
+.lui-br-tabs .lui-seg-btn {
+  padding: 6px 4px;
+  font-size: var(--lum-fs-s);
+  letter-spacing: 0.02em;
+}
+
+.lui-br-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: var(--lum-sp-5);
+}
+
+.lui-br-pane {
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- film type chips ---------------------------------------------------- */
+
+.lui-br-chips {
+  display: flex;
+  gap: var(--lum-sp-1);
+  padding: var(--lum-sp-3) var(--lum-sp-3) var(--lum-sp-2);
+}
+
+.lui-br-chip {
+  appearance: none;
+  flex: 1;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--lum-border);
+  border-radius: 11px;
+  background: var(--lum-bg-2);
+  color: var(--lum-text-dim);
+  font-family: var(--lum-font);
+  font-size: var(--lum-fs-xs);
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--lum-dur-1) var(--lum-ease),
+    color var(--lum-dur-1) var(--lum-ease),
+    border-color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-br-chip:hover {
+  color: var(--lum-text);
+  border-color: var(--lum-border-strong);
+}
+
+.lui-br-chip.lui-active {
+  color: var(--lum-accent);
+  border-color: var(--lum-accent-dim);
+  background: var(--lum-bg-3);
+}
+
+/* --- grids -------------------------------------------------------------- */
+
+.lui-br-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--lum-sp-2);
+  padding: var(--lum-sp-1) var(--lum-sp-3) var(--lum-sp-3);
+}
+
+.lui-br-none {
+  grid-column: 1 / -1;
+  padding: var(--lum-sp-4) var(--lum-sp-2);
+  color: var(--lum-text-faint);
+  font-size: var(--lum-fs-s);
+  line-height: 1.5;
+}
+
+/* --- tile --------------------------------------------------------------- */
+
+.lui-br-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 5px 5px 6px;
+  background: var(--lum-bg-2);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-radius);
+  box-shadow: inset 0 1px 0 var(--lum-highlight);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform var(--lum-dur-1) var(--lum-ease),
+    border-color var(--lum-dur-1) var(--lum-ease),
+    box-shadow var(--lum-dur-1) var(--lum-ease),
+    background var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-br-tile:hover {
+  background: var(--lum-bg-3);
+  border-color: var(--lum-border-strong);
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 var(--lum-highlight), var(--lum-shadow-pop);
+}
+
+.lui-br-tile:focus-visible {
+  outline: none;
+  border-color: var(--lum-accent-dim);
+  box-shadow: 0 0 0 2px var(--lum-accent-glow);
+}
+
+.lui-br-tile.lui-active {
+  border-color: var(--lum-accent);
+  box-shadow: 0 0 0 1px var(--lum-accent), 0 0 14px var(--lum-accent-glow);
+  background: var(--lum-bg-3);
+}
+
+.lui-br-tile.lui-active .lui-br-name {
+  color: var(--lum-accent);
+}
+
+/* thumbnail box: the rendered frame letterboxes inside it */
+
+.lui-br-thumb {
+  position: relative;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lum-stage);
+  border-radius: var(--lum-radius-s);
+  overflow: hidden;
+}
+
+.lui-br-canvas {
+  display: block;
+  border-radius: 2px;
+}
+
+.lui-br-noimg .lui-br-canvas {
+  display: none;
+}
+
+/* placeholder: a bare film frame with sprocket dots, no photo loaded */
+
+.lui-br-ph {
+  display: none;
+  position: absolute;
+  inset: 10px 12px;
+  border: 1px dashed var(--lum-border-strong);
+  border-radius: 2px;
+  background:
+    radial-gradient(circle at 6px 6px, var(--lum-border-strong) 1px, transparent 1.2px)
+      0 0 / 12px 12px repeat-x,
+    radial-gradient(circle at 6px 6px, var(--lum-border-strong) 1px, transparent 1.2px)
+      0 100% / 12px 12px repeat-x;
+}
+
+.lui-br-noimg .lui-br-ph {
+  display: block;
+}
+
+/* 100 % detail inset (hover, after the dwell delay) */
+
+.lui-br-inset {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--lum-accent-dim);
+  border-radius: var(--lum-radius-s);
+  box-shadow: var(--lum-shadow-pop);
+  overflow: hidden;
+  line-height: 0;
+  animation: lui-br-pop var(--lum-dur-2) var(--lum-ease);
+}
+
+@keyframes lui-br-pop {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.94); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+.lui-br-inset-canvas {
+  display: block;
+}
+
+.lui-br-inset-label {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 1px 4px;
+  background: var(--lum-bg-0);
+  color: var(--lum-accent);
+  font-family: var(--lum-font-mono);
+  font-size: 8.5px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  border-top-left-radius: 3px;
+}
+
+/* caption row: canister badge + name/maker */
+
+.lui-br-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lui-br-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.lui-br-name {
+  font-size: var(--lum-fs-s);
+  color: var(--lum-text);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lui-br-sub {
+  font-size: var(--lum-fs-xs);
+  color: var(--lum-text-faint);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* film canister: a lighter lip over a maker-coloured body carrying the ISO */
+
+.lui-br-canister {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  height: 16px;
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: var(--lum-shadow-pop);
+}
+
+.lui-br-canister-lip {
+  width: 3px;
+  background: var(--lum-text-faint);
+}
+
+.lui-br-canister-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  padding: 0 4px;
+  background: var(--lum-border-strong);
+  color: var(--lum-bg-0);
+  font-family: var(--lum-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.lui-br-mk-kodak .lui-br-canister-body { background: var(--lum-accent-dim); }
+.lui-br-mk-fuji .lui-br-canister-body { background: var(--lui-mk-fuji); }
+.lui-br-mk-ilford .lui-br-canister-body { background: var(--lui-mk-ilford); }
+.lui-br-mk-cinestill .lui-br-canister-body { background: var(--lui-mk-cinestill); }
+
+.lui-br-mk-digital .lui-br-canister-body,
+.lui-br-mk-builtin .lui-br-canister-body {
+  background: var(--lum-bg-3);
+  color: var(--lum-text-dim);
+  box-shadow: inset 0 0 0 1px var(--lum-border-strong);
+}
+
+.lui-br-mk-user .lui-br-canister-body { background: var(--lui-mk-user); }
+
+/* film type marker, top-right over the thumbnail */
+
+.lui-br-type {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--lui-scrim-heavy);
+  color: var(--lum-text-dim);
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0;
+  transition: opacity var(--lum-dur-1) var(--lum-ease);
+  pointer-events: none;
+}
+
+.lui-br-tile:hover .lui-br-type,
+.lui-br-tile.lui-active .lui-br-type {
+  opacity: 1;
+}
+
+/* user-preset delete affordance, revealed on hover */
+
+.lui-br-del {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--lum-bg-0);
+  color: var(--lum-text-dim);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--lum-dur-1) var(--lum-ease),
+    color var(--lum-dur-1) var(--lum-ease);
+}
+
+.lui-br-tile:hover .lui-br-del,
+.lui-br-del:focus-visible {
+  opacity: 1;
+}
+
+.lui-br-del:hover {
+  color: var(--lum-danger);
+}
+
+/* --- styles tab: save row + JSON overflow ------------------------------- */
+
+.lui-br-save {
+  display: flex;
+  gap: var(--lum-sp-2);
+  padding: var(--lum-sp-3) var(--lum-sp-3) var(--lum-sp-2);
+}
+
+.lui-br-save .lui-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.lui-br-io {
+  display: flex;
+  gap: var(--lum-sp-2);
+  margin: 0 var(--lum-sp-3);
+  padding: var(--lum-sp-3) 0 var(--lum-sp-2);
+  border-top: 1px solid var(--lum-border);
+}
+
+.lui-br-io .lui-btn {
+  flex: 1;
+}
