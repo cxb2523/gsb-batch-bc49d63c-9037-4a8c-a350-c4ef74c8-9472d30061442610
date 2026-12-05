@@ -79,7 +79,7 @@ export abstract class IsometricGraphicAbstract extends IsometricElementAbstract 
 
     }
 
-    private createTexture(texture: Texture) {
+    protected createTexture(texture: Texture) {
 
         this.patternId = `${this.id}__texture`;
 
@@ -109,16 +109,12 @@ export abstract class IsometricGraphicAbstract extends IsometricElementAbstract 
     }
 
     private _updateTexture() {
-        const image = this.pattern.firstChild as SVGImageElement;
-        if (
-            this.props.texture!.url &&
-            image.getAttribute('href') !== this.props.texture!.url
-        ) {
-            addSVGProperties(image, {
-                'href': this.props.texture!.url
-            });
-        }
-        if (this.props.texture!.pixelated) {
+        const texture = this.props.texture!;
+        const image = this.pattern!.firstChild as SVGImageElement;
+        addSVGProperties(image, {
+            'href': texture.url
+        });
+        if (texture.pixelated) {
             addSVGProperties(image, {
                 'style': 'image-rendering: pixelated'
             });
@@ -128,10 +124,24 @@ export abstract class IsometricGraphicAbstract extends IsometricElementAbstract 
         this.update();
     }
 
+    private _removeTexture() {
+        if (this.pattern) {
+            if (this.pattern.parentNode) {
+                this.pattern.parentNode.removeChild(this.pattern);
+            }
+            this.pattern = undefined;
+            this.patternId = undefined;
+        }
+        this.props.texture = undefined;
+        addSVGProperties(this.element, {
+            'fill': this.fillColor
+        });
+    }
+
     protected props: IsometricGraphicProps;
 
-    protected patternId!: string;
-    protected pattern!: SVGPatternElement;
+    protected patternId?: string;
+    protected pattern?: SVGPatternElement;
     protected animations!: SVGAnimationObject[];
     protected abstract updateSubClassAnimations(): void;
 
@@ -180,20 +190,21 @@ export abstract class IsometricGraphicAbstract extends IsometricElementAbstract 
         corner: IsometricPoint,
         planeView: IsometricPlaneView | undefined
     ) {
-        if (this.props.texture) {
-            const height = this.props.texture.height
-                ? `${this.props.texture.height * this.data.scale}`
+        if (this.props.texture && this.pattern) {
+            const texture = this.props.texture;
+            const height = texture.height
+                ? `${texture.height * this.data.scale}`
                 : '100%';
-            const width = this.props.texture.width
-                ? `${this.props.texture.width * this.data.scale}`
+            const width = texture.width
+                ? `${texture.width * this.data.scale}`
                 : '100%';
             const shift = getPointFromIsometricPoint(
                 0,
                 0,
                 {
-                    r: this.props.texture.shift?.right || 0,
-                    l: this.props.texture.shift?.left || 0,
-                    t: this.props.texture.shift?.top || 0
+                    r: texture.shift?.right || 0,
+                    l: texture.shift?.left || 0,
+                    t: texture.shift?.top || 0
                 },
                 this.data.scale
             );
@@ -202,9 +213,9 @@ export abstract class IsometricGraphicAbstract extends IsometricElementAbstract 
                     x: round(corner.x + shift.x, DECIMALS),
                     y: round(corner.y + shift.y, DECIMALS)
                 },
-                this.props.texture.planeView ?? planeView,
-                this.props.texture.scale,
-                this.props.texture.rotation
+                texture.planeView ?? planeView,
+                texture.scale,
+                texture.rotation
             );
             addSVGProperties(
                 this.pattern,
@@ -236,6 +247,9 @@ export abstract class IsometricGraphicAbstract extends IsometricElementAbstract 
             addSVGProperties(this.pattern, {
                 'id': this.patternId
             });
+            addSVGProperties(this.element, {
+                'fill': `url(#${this.patternId}) ${this.fillColor}`
+            });
         }
     }
 
@@ -265,12 +279,16 @@ export abstract class IsometricGraphicAbstract extends IsometricElementAbstract 
 
     // texture
     public set texture(value: Texture) {
-        const hasTexture = !!this.props.texture;
-        this.props.texture = value;
-        if (hasTexture) {
+        if (this.props.texture) {
+            this.props.texture = value;
             this._updateTexture();
         } else {
+            this.props.texture = value;
             this.createTexture(this.props.texture);
+            addSVGProperties(this.element, {
+                'fill': `url(#${this.patternId}) ${this.fillColor}`
+            });
+            this.attachPattern();
             this.update();
         }
     }
@@ -355,6 +373,28 @@ export abstract class IsometricGraphicAbstract extends IsometricElementAbstract 
         return this.pattern;
     }
 
+    // Inserts the pattern into the nearest SVG ancestor (the container
+    // holding the graphic element) when the graphic is already attached
+    protected attachPattern(): void {
+        if (this.pattern && !this.pattern.parentNode) {
+            let parent: Node | null = this.element.parentNode;
+            while (parent && parent.constructor.name !== 'SVGSVGElement') {
+                parent = parent.parentNode;
+            }
+            if (parent) {
+                parent.insertBefore(this.pattern, parent.firstChild);
+            }
+        }
+    }
+
+    public removeTexture(): this {
+        if (this.props.texture) {
+            this._removeTexture();
+            this.update();
+        }
+        return this;
+    }
+
     public updateTexture(value: Partial<Texture>): this {
         const hasTexture = !!this.props.texture;
         if (hasTexture || value.url) {
@@ -378,6 +418,10 @@ export abstract class IsometricGraphicAbstract extends IsometricElementAbstract 
                 this._updateTexture();
             } else {
                 this.createTexture(this.props.texture);
+                addSVGProperties(this.element, {
+                    'fill': `url(#${this.patternId}) ${this.fillColor}`
+                });
+                this.attachPattern();
                 this.update();
             }
         }

@@ -27,20 +27,30 @@ export abstract class IsometricContainerAbstract extends IsometricElementAbstrac
     }
 
     protected removeSVGChild(child: IsometricElementAbstract): void {
+        // Containers can hold nested graphics whose patterns may be attached
+        // to an ancestor SVG node, so their SVG leftovers must be removed first
+        if (child instanceof IsometricContainerAbstract) {
+            child.children.forEach((nestedChild: IsometricElementAbstract): void => {
+                child.removeSVGChild(nestedChild);
+            });
+        }
         const svgChild = child.getElement();
         if (child instanceof IsometricGraphicAbstract) {
             const svgPatternChild = child.getPattern();
             if (svgPatternChild && svgPatternChild.parentNode) {
-                this.element.removeChild(svgPatternChild);
+                svgPatternChild.parentNode.removeChild(svgPatternChild);
             }
         }
         if (svgChild.parentNode) {
-            this.element.removeChild(svgChild);
+            svgChild.parentNode.removeChild(svgChild);
         }
     }
 
     protected insertPattern(pattern?: SVGPatternElement) {
         if (pattern) {
+            if (pattern.parentNode) {
+                pattern.parentNode.removeChild(pattern);
+            }
             this.element.insertBefore(pattern, this.element.firstChild);
         }
     }

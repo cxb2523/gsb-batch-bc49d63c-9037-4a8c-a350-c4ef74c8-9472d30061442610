@@ -712,6 +712,11 @@ updateTexture(texture)
 ```
 >Adds or override the texture properties
 
+```javascript
+removeTexture()
+```
+>Removes the texture. The fill falls back to the plain `fillColor`, the pattern node is detached from the SVG document and a subsequent texture can be created again
+
 | Property  | Type                 | Optional  | Description                                     |
 | --------- | -------------------- | --------- | ----------------------------------------------- |
 | url       | string               | yes       | URL of the image texture                        |
@@ -953,6 +958,11 @@ update()
 updateTexture(texture)
 ```
 >Adds or override the texture properties
+
+```javascript
+removeTexture()
+```
+>Removes the texture. The fill falls back to the plain `fillColor`, the pattern node is detached from the SVG document and a subsequent texture can be created again
 
 | Property  | Type                 | Optional  | Description                                     |
 | --------- | -------------------- | --------- | ----------------------------------------------- |
@@ -1196,6 +1206,11 @@ update()
 updateTexture(texture)
 ```
 >Adds or override the texture properties
+
+```javascript
+removeTexture()
+```
+>Removes the texture. The fill falls back to the plain `fillColor`, the pattern node is detached from the SVG document and a subsequent texture can be created again
 
 | Property  | Type                 | Optional  | Description                                     |
 | --------- | -------------------- | --------- | ----------------------------------------------- |
@@ -1443,6 +1458,11 @@ updateTexture(texture)
 ```
 >Adds or override the texture properties
 
+```javascript
+removeTexture()
+```
+>Removes the texture. The fill falls back to the plain `fillColor`, the pattern node is detached from the SVG document and a subsequent texture can be created again
+
 | Property  | Type                 | Optional  | Description                                     |
 | --------- | -------------------- | --------- | ----------------------------------------------- |
 | url       | string               | yes       | URL of the image texture                        |
@@ -1677,6 +1697,11 @@ update()
 updateTexture(texture)
 ```
 >Adds or override the texture properties
+
+```javascript
+removeTexture()
+```
+>Removes the texture. The fill falls back to the plain `fillColor`, the pattern node is detached from the SVG document and a subsequent texture can be created again
 
 | Property  | Type                 | Optional  | Description                                     |
 | --------- | -------------------- | --------- | ----------------------------------------------- |
@@ -1970,6 +1995,11 @@ update()
 updateTexture(texture)
 ```
 >Adds or override the texture properties
+
+```javascript
+removeTexture()
+```
+>Removes the texture. The fill falls back to the plain `fillColor`, the pattern node is detached from the SVG document and a subsequent texture can be created again
 
 | Property  | Type                 | Optional  | Description                                     |
 | --------- | -------------------- | --------- | ----------------------------------------------- |

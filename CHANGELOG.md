@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Recompute the texture pattern dimensions, image dimensions and transforms of every textured graphic when the canvas `scale` changes
+- Sync all the pattern and image properties (url, width, height, shift, rotation, plane view, scale and pixelated) when a texture is replaced through `texture` or `updateTexture` instead of only updating the image `href`
+- Add a new `removeTexture` method to remove the texture, fall back to the plain `fillColor`, detach the pattern node from the SVG document and allow the texture to be created again
+- Attach the pattern node to the SVG document when a texture is set on an already attached graphic
+- Update the pattern id and the element fill reference when the graphic `id` changes, keeping the texture content untouched
+- Detach nested texture pattern nodes when a group is removed
+
 ## [4.0.2] - 2026-11-22
 
 - Fix missing cjs files in published package

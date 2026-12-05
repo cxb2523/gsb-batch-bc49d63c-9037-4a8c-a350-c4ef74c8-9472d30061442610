@@ -90,6 +90,18 @@ export class IsometricCanvas extends IsometricContainerAbstract {
         this.update();
     }
 
+    // The canvas is the root SVG element, its parent is an HTML container so
+    // the SVG-parent guard in the base container would skip every child. The
+    // children must always be updated (e.g. to recompute pattern transforms
+    // when the scale changes)
+    public override update(): this {
+        this.children.forEach((child): void => {
+            child.data = this.data;
+            child.update();
+        });
+        return this;
+    }
+
     public get height(): number {
         return this.data.height;
     }
