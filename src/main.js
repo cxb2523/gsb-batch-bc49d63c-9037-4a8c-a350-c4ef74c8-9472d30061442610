@@ -500,11 +500,82 @@ async function main() {
   }
 
   // --- Region / Tissue Isolation & 3D Tile HUD ---
+  /**
+   * Reflect the current isolation state in a rendered Region/Tissue volumes
+   * panel. openStatsModal() always rebuilds the panel from the state, but the
+   * panel node can linger inside the closed <dialog> (or be driven by
+   * automation), so every lifecycle reset must also clear its selected row /
+   * isolate button instead of leaving a stale "isolated" selection.
+   */
+  function syncStatsIsolationUI() {
+    const panel = document.getElementById('statsPanel')
+    if (!panel) return
+    const tissueMode = seg?.kind === 'tissues'
+    panel.querySelectorAll('.stat-row').forEach((rowEl) => {
+      const rowLabel = Number(rowEl.dataset.label)
+      const isIso = tissueMode
+        ? isolatedTissueIndex !== null && isolatedTissueIndex === rowLabel
+        : isolatedLabel !== null && isolatedLabel === rowLabel
+      rowEl.classList.toggle('is-isolated', isIso)
+      const btn = rowEl.querySelector('.stat-iso')
+      if (!btn) return
+      btn.classList.toggle('active', isIso)
+      btn.setAttribute('aria-pressed', String(isIso))
+      btn.textContent = isIso ? 'isolated' : 'isolate'
+      const name =
+        rowEl.querySelector('.stat-name')?.textContent?.trim() ||
+        rowEl.dataset.name ||
+        'region'
+      btn.setAttribute('aria-label', `${isIso ? 'Isolated' : 'Isolate'} ${name}`)
+    })
+  }
+
+  function hideIsolationHud() {
+    isoHudEl.hidden = true
+    // Drop the previous region's lines so a hidden HUD never exposes stale data.
+    if (isoHudEl.childElementCount) isoHudEl.replaceChildren()
+  }
+
+  /**
+   * State-only isolation reset for paths where the overlay layer is being torn
+   * down or replaced (model swap overlay removal, base-volume replacement,
+   * scene load). State, HUD and stats-panel selection reset together.
+   */
   function resetIsolationState() {
     isolatedLabel = null
     isolatedTissueIndex = null
     isolationHudData = null
-    isoHudEl.hidden = true
+    hideIsolationHud()
+    syncStatsIsolationUI()
+  }
+
+  /**
+   * Full isolation reset for paths where the CURRENT overlay stays on screen
+   * (a new model run starts, or a new run fails and the previous result is
+   * retained as the fallback). State, HUD, stats selection and the overlay
+   * colormap / RGBA composite are all restored to the un-isolated appearance
+   * in one synchronized step. Isolation never touches nv.volumes[0] (base).
+   */
+  function clearActiveIsolation() {
+    if (isolatedLabel === null && isolatedTissueIndex === null) {
+      syncStatsIsolationUI()
+      return
+    }
+    if (isolatedLabel !== null && seg?.kind === 'labels' && nv.volumes[1]) {
+      isolatedLabel = null
+      applyLabelIsolation()
+    } else if (
+      isolatedTissueIndex !== null &&
+      seg?.kind === 'tissues' &&
+      nv.volumes[1] === seg.overlay
+    ) {
+      isolatedTissueIndex = null
+      applyTissueIsolation()
+    } else {
+      resetIsolationState()
+      return
+    }
+    syncStatsIsolationUI()
   }
 
   function buildIsolatedLabelLut(fullLut, labelVal) {
@@ -568,7 +639,7 @@ async function main() {
       (isolatedTissueIndex !== null && seg?.kind === 'tissues' && nv.volumes.length > 1)
     const tile = nv.view?.screenSlices?.find((s) => s.axCorSag === 4)
     if (!isActive || !isolationHudData || !tile) {
-      isoHudEl.hidden = true
+      hideIsolationHud()
       return
     }
     const dpr = window.devicePixelRatio || 1
@@ -629,6 +700,7 @@ async function main() {
     }
     refreshOverlayOnly({ dataChanged: false, allowAffineFastPath: true })
     drawIsolationHUD()
+    syncStatsIsolationUI()
   }
 
   function isolateLabel(labelVal) {
@@ -673,6 +745,7 @@ async function main() {
     }
     refreshOverlayOnly({ dataChanged: true, allowAffineFastPath: false })
     drawIsolationHUD()
+    syncStatsIsolationUI()
   }
 
   function isolateTissue(tissueIndex) {
@@ -791,6 +864,12 @@ async function main() {
   async function runModel(entry) {
     if (!entry || entry.kind === 'divider' || busy || !nv.volumes.length) return
     setBusy(true)
+    // A new segmentation attempt starts a new overlay lifecycle. Clear any
+    // isolation from the previous result up front: the old overlay is restored
+    // to its full colors while inference runs, and whether the new run swaps a
+    // fresh overlay in or fails and keeps the previous result as fallback, the
+    // HUD, stats-panel selection and overlay palette are all reset together.
+    clearActiveIsolation()
     progressEvents = []
     const progressTimeline = []
     const tStart = performance.now()
@@ -1091,6 +1170,12 @@ async function main() {
         updateActiveModelBadge(null)
         restoreBgOpacity(false)
         await removeOverlays()
+      } else {
+        // Failure before the overlay swap: the previous segmentation stays on
+        // screen as the fallback. The run-start clear already restored its full
+        // palette/HUD/panel; reconcile once more so no isolation selection can
+        // survive a failed model switch.
+        clearActiveIsolation()
       }
       setProgress(0)
       setStatusText('Segmentation failed')
@@ -2255,6 +2340,12 @@ async function main() {
     },
     isolateLabel,
     isolateTissue,
+    clearIsolation: clearActiveIsolation,
+    getIsolationState: () => ({
+      label: isolatedLabel,
+      tissueIndex: isolatedTissueIndex,
+      hudHidden: isoHudEl.hidden,
+    }),
     openFileModal,
     openLocalFiles,
     openDroppedFiles: openLocalFiles,

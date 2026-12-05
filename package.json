@@ -16,6 +16,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test:unit": "node --test tests/unit/*.test.mjs",
     "test:e2e": "node tests/e2e/browser-suite.mjs",
+    "test:isolation": "node tests/e2e/isolation-lifecycle.mjs",
     "test": "npm run test:unit && npm run build && npm run test:e2e"
   },
   "dependencies": {
