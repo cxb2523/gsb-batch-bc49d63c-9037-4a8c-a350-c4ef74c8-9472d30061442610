@@ -1,0 +1,11 @@
+{
+  "name": "open-3d-skills",
+  "version": "1.1.0",
+  "description": "Nine agent skills for 3D and animated websites: three.js scenes built from code, scroll-scrubbed films, transparent video, cursor-following characters, exploded views, render-pass product reels, AI motion assets, real-browser checks and frame-exact recording.",
+  "author": { "name": "exploraX" },
+  "homepage": "https://github.com/Moh4696/open-3d-skills",
+  "repository": "https://github.com/Moh4696/open-3d-skills",
+  "license": "MIT",
+  "keywords": ["skills", "3d", "threejs", "webgl", "animation", "scroll", "frontend", "video"],
+  "logo": "assets/icon.png"
+}
