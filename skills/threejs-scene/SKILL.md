@@ -9,7 +9,7 @@ A convincing 3D page is mostly light and proportion, not polygon count. The Whit
 
 ## Start from the starter
 
-`assets/starter/` is a complete, working scene (a round pavilion on a lawn) with everything below already wired. Copy it, keep `env.js`, `kit.js` and `main.js`, and replace `scene.js` with your subject.
+`assets/starter/` is a complete, working scene (a round pavilion on a lawn) with everything below already wired. Copy it, keep `env.js`, `env-math.js`, `kit.js` and `main.js`, and replace `scene.js` with your subject.
 
 ```bash
 cp -r assets/starter my-scene && cd my-scene
@@ -20,7 +20,8 @@ python3 -m http.server 8000      # any static server; ES modules need http://, n
 | --- | --- |
 | `index.html` | Import map pinned to three r169 (`three@0.169.0`), canvas, title, light buttons, loader |
 | `main.js` | Renderer, camera, post stack, quality tiers, vantages and flights, recording hooks, frame loop |
-| `env.js` | Sky, sun, image-based light, fog, clouds, night sky; three presets that blend; shadow fitting |
+| `env.js` | Sky, sun, image-based light, fog, clouds, night sky; three presets that blend; shadow fitting and map resizing |
+| `env-math.js` | The pure rules behind the transitions (bloom from night, the shadow-size ladder, texel snapping), importable without three.js so they can be unit-tested in Node |
 | `kit.js` | Seeded RNG, canvas textures, instancing kit, lathe, arc, profile sweep with mitred corners |
 | `scene.js` | The example subject and every pattern worth copying |
 
@@ -41,9 +42,10 @@ These are set in `main.js`; keep them unless you know why not.
 
 - **Tone mapping** `ACESFilmicToneMapping` with exposure per preset (0.6 to 1.0). Without tone mapping, bright skies clip and everything looks like a game from 2009.
 - **Antialiasing in the composer, not the canvas:** `antialias: false` on the renderer, and a `HalfFloatType` render target with `samples: 4` for the effect composer. Canvas MSAA does nothing once post-processing is on.
-- **Post stack:** `RenderPass` → `GTAOPass` (ambient occlusion: contact shadows under cornices, between columns, where walls meet ground) → `UnrealBloomPass` (strength about 0.12 by day, 0.5 at night) → `OutputPass` (tone mapping and sRGB last). The GTAO pass is subclassed to hide anything with `userData.noAO` (sky layers, particles, glass) because AO darkens whatever it sees.
+- **Post stack:** `RenderPass` → `GTAOPass` (ambient occlusion: contact shadows under cornices, between columns, where walls meet ground) → `UnrealBloomPass` (strength and threshold from the current night factor: 0.12 / 0.9 by day, 0.62 / 0.75 at night) → `OutputPass` (tone mapping and sRGB last). The GTAO pass is subclassed to hide anything with `userData.noAO` (sky layers, particles, glass) because AO darkens whatever it sees.
 - **Image-based light from the sky itself:** `env.js` renders a private copy of the sky into a PMREM environment map, so reflections and ambient light match the sky's colour at every preset. Regenerate it while presets blend (every sixth frame is enough: PMREM is expensive).
-- **One shadow-casting sun** with a 4096 map, its frustum sized to the view and centred on the camera target, snapped to whole texels so shadows do not shimmer as the camera moves. `normalBias` scaled to the scene removes acne without peter-panning.
+- **One shadow-casting sun** with a 4096 map, its frustum sized to the view and centred on the camera target, snapped to whole texels so shadows do not shimmer as the camera moves. The half-width comes from a short geometric ladder (about 9% between rungs) rather than a free-floating float: the framing still follows the camera, but a still camera keeps one texel grid, so the snapped centre cannot crawl frame to frame while a preset blends. `normalBias` scaled to the scene removes acne without peter-panning.
+- **Preset blend, quality tier and frame loop share one state.** `env.update` owns the shadow fit and derives bloom from the current night factor every frame; a quality change calls `env.setShadowSize`, which resizes the map and re-snaps on the new grid without touching the blend in progress. Keep the frame loop reading `env.bloom` rather than recomputing from a stashed `night`.
 - **Long lens:** field of view 38. On tall screens the starter widens the vertical FOV so the horizontal view matches a 16:9 screen; a phone sees the whole subject instead of a crop.
 - **Pixel ratio capped at 2.** A 3x phone renders 2.25 times the pixels of 2x for no visible gain.
 
@@ -94,6 +96,17 @@ Budget for a laptop GPU at 1440x900: under 10 ms a frame, under 300 draw calls, 
 ```bash
 python3 <frame-capture>/scripts/record.py "http://127.0.0.1:8000/?record=1" tour.mp4 --seconds 20 --ready "window.__ready === true"
 ```
+
+Because the tour calls the same `env.set` the buttons call, a recording reaches exactly the picture a manual switch reaches. The repo's `tests/threejs-scene-acceptance.py` checks that equality directly (it drives `window.__recordFrame` on a virtual clock, then compares the end state of a recorded page against a page where Night was pressed by hand).
+
+## Checking transitions
+
+Three things move at once when a preset changes, and the first two are easy to leave behind:
+
+1. `node tests/env-math.test.mjs` covers the pure rules: bloom from night, the shadow-size ladder, and texel snapping. It needs no browser.
+2. `python3 tests/threejs-scene-acceptance.py` runs the starter in Chromium on a virtual clock and checks the paths that regress: a normal preset switch, a camera flight during a blend, a quality change halfway through a blend, and the record tour against a manual switch. It starts its own server, so it is the quickest way to see a regression after touching `env.js` or `main.js`.
+
+If you copy the starter into a project, keep those tests next to it, or at least keep the pattern: assert the state of the shadow camera and bloom per frame during a blend, not just at the end.
 
 ## Before calling it done
 

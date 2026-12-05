@@ -2,6 +2,7 @@
 // camera follows what the viewer looks at and snaps to its texel grid so shadows never swim.
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { bloomFor, shadowHalfFor, snapToTexel } from './env-math.js';
 
 // shared uniforms: every custom shader reads time, wind and night from here
 export const U = {
@@ -110,6 +111,16 @@ export function createEnvironment(renderer, scene, { preset = 'morning', scale =
   const cur = structuredClone(PRESETS[preset]);
   for (const k of COL) cur[k] = new THREE.Color(PRESETS[preset][k]);
   let from = null, to = null, t0 = 0, dur = 1, envDirty = true, ticks = 0;
+  let lastCamera = null, lastTarget = null;
+  // bloom always derives from the night factor, never from whichever preset is being blended
+  // toward, so a preset switch cannot leave it a frame behind and a quality change cannot
+  // desync it. It is refreshed every frame, blend or not.
+  const bloom = bloomFor(cur.night);
+
+  function syncBloom() {
+    const b = bloomFor(cur.night);
+    bloom.strength = b.strength; bloom.threshold = b.threshold;
+  }
 
   function apply() {
     const sd = dirFrom(cur.skyEl, cur.az);
@@ -137,15 +148,56 @@ export function createEnvironment(renderer, scene, { preset = 'morning', scale =
   }
   apply(); regenEnv();
 
+  // The shadow frustum half-width is chosen from a geometric ladder (see shadowHalfFor in
+  // env-math.js: about 9% between rungs). A rung is picked from the camera distance every frame,
+  // so the framing follows the view; within a rung the texel size is constant, so the
+  // texel-snapped centre does not crawl frame to frame while the camera drifts or a preset
+  // blends. Resizing the map for a quality tier keeps the rung, which means only resolution
+  // changes, not the area or the alignment of the shadow.
+  function fitShadow(camera, target) {
+    const half = shadowHalfFor(camera.position.distanceTo(target), scale);
+    const sc = sun.shadow.camera;
+    if (sc.right !== half || sc.top !== half) {
+      sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half;
+      sc.updateProjectionMatrix();
+    }
+    // texel size comes from the map size of the moment: resizing the map for a quality tier
+    // changes the snap grid immediately instead of leaving the centre on the old grid
+    const texel = (2 * half) / Math.max(1, sun.shadow.mapSize.x);
+    // snap the frustum centre to whole texels so shadow edges do not crawl as the camera moves
+    sun.target.position.set(snapToTexel(target.x, texel), 0, snapToTexel(target.z, texel));
+    sun.position.copy(sun.target.position).addScaledVector(U.uSunDir.value, scale * 6);
+    sun.target.updateMatrixWorld();
+    dome.position.copy(camera.position);
+  }
+
+  // Resizing the shadow map belongs to a quality tier, not to the preset blend. Set the size
+  // through here (not by writing sun.shadow.mapSize directly): the transition keeps running,
+  // the old render target is released, and the next frame renders at the new resolution.
+  function setShadowSize(px) {
+    const size = Math.max(512, Math.min(8192, Math.round(px)));
+    if (sun.shadow.mapSize.x === size && sun.shadow.mapSize.y === size) return size;
+    sun.shadow.mapSize.set(size, size);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+    if (lastCamera && lastTarget) fitShadow(lastCamera, lastTarget);   // re-snap on the new grid now
+    return size;
+  }
+
   return {
-    sun, hemi, current: preset,
+    sun, hemi, current: preset, bloom,
     set(name, seconds = 2.5) {
+      if (!PRESETS[name]) return;
       this.current = name;
       from = { ...cur }; for (const k of COL) from[k] = cur[k].clone();
       to = PRESETS[name]; t0 = performance.now() / 1000; dur = Math.max(seconds, 0.001);
       if (Math.abs(to.az - from.az) > 180) from.az += to.az > from.az ? 360 : -360;   // short way round
     },
+    setShadowSize,
+    getShadowSize() { return sun.shadow.mapSize.x; },
+    getNight() { return cur.night; },
     update(camera, target) {
+      lastCamera = camera; lastTarget = target;
       if (to) {
         const k = Math.min((performance.now() / 1000 - t0) / dur, 1), e = k * k * (3 - 2 * k);
         for (const n of NUM) cur[n] = THREE.MathUtils.lerp(from[n], to[n], e);
@@ -154,16 +206,10 @@ export function createEnvironment(renderer, scene, { preset = 'morning', scale =
         if (++ticks % 6 === 0 || k >= 1) envDirty = true;   // PMREM is costly: refresh every 6th frame
         if (k >= 1) to = null;
       }
+      syncBloom();                       // always from the night factor of this frame
       if (envDirty) { regenEnv(); envDirty = false; }
       // shadow frustum sized to the view, centred on the target, snapped to whole texels
-      const half = THREE.MathUtils.clamp(camera.position.distanceTo(target) * 0.85, scale * 0.25, scale * 4);
-      const sc = sun.shadow.camera;
-      if (sc.right !== half) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.updateProjectionMatrix(); }
-      const texel = (2 * half) / sun.shadow.mapSize.x;
-      sun.target.position.set(Math.round(target.x / texel) * texel, 0, Math.round(target.z / texel) * texel);
-      sun.position.copy(sun.target.position).addScaledVector(U.uSunDir.value, scale * 6);
-      sun.target.updateMatrixWorld();
-      dome.position.copy(camera.position);
+      fitShadow(camera, target);
     },
   };
 }

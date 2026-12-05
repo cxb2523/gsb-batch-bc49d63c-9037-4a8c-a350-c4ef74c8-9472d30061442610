@@ -20,6 +20,13 @@ jobs:
         run: |
           npm install --no-save --no-package-lock yaml@2.6.1
           node tests/check.mjs
+      - name: Light-transition math (bloom, shadow ladder, texel snap)
+        run: node tests/env-math.test.mjs
+      - name: Light transitions in a real browser (normal, mid-blend quality, recording)
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/threejs-scene-acceptance.py
       - name: Installer works in a clean home
         run: |
           export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME/.claude" "$HOME/.codex"

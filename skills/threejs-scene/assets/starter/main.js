@@ -83,14 +83,16 @@ function resize() {
 addEventListener('resize', resize);
 
 // ---- quality tiers; drops one tier by itself if frames run long (never during a recording)
+// The tier only chooses a pixel ratio, GTAO and a shadow map size. The shadow size goes through
+// env.setShadowSize so an in-progress preset blend survives the change and the frustum re-snaps
+// to the new texel grid on the same frame instead of staying on the old one.
 const TIERS = ['high', 'balanced', 'fast'];
 let quality = TIERS.includes(params.get('quality')) ? params.get('quality') : 'high';
 function setQuality(q) {
   quality = q;
   pixelRatio = q === 'high' ? Math.min(devicePixelRatio, 2) : q === 'balanced' ? Math.min(devicePixelRatio, 1.5) : 1;
   gtao.enabled = q === 'high';
-  const ms = q === 'fast' ? 2048 : 4096;
-  if (env.sun.shadow.mapSize.x !== ms) { env.sun.shadow.mapSize.set(ms, ms); env.sun.shadow.map?.dispose(); env.sun.shadow.map = null; }
+  env.setShadowSize(q === 'fast' ? 2048 : 4096);
   resize();
 }
 setQuality(quality);
@@ -153,7 +155,7 @@ if (RECORD) {
     }
   };
 }
-window.__app = { scene, camera, controls, renderer, env, flyTo, later, setQuality, VANTAGE, U };
+window.__app = { scene, camera, controls, renderer, env, bloom, flyTo, later, setQuality, VANTAGE, U, get quality() { return quality; } };
 
 let frames = 0, last = performance.now() / 1000;
 function frame() {
@@ -165,9 +167,9 @@ function frame() {
   if (!flight && controls.enabled) controls.update();
   env.update(camera, controls.target);
   world.update(now);
-  const night = U.uNight.value;
-  bloom.strength = 0.12 + 0.5 * night;
-  bloom.threshold = 0.9 - 0.15 * night;
+  // bloom is recomputed from the current night factor inside env.update; copy it every frame
+  bloom.strength = env.bloom.strength;
+  bloom.threshold = env.bloom.threshold;
   composer.render();
   watchFrameTime(dt, now);
   if (++frames === 3) { document.getElementById('loader').classList.add('done'); window.__ready = true; }

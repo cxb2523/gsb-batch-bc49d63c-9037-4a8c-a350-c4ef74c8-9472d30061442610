@@ -27,11 +27,14 @@ Separating `skyEl` from `el` is deliberate. A sun painted at 5 degrees looks rig
 - **The ambient term has a colour.** A hemisphere light with a cool sky and a warm or green ground gives faces in shadow the colour they have outdoors. A plain white ambient light flattens everything.
 - **Regenerate the environment map when the sky changes,** or reflections show noon on a night scene. PMREM generation costs a few milliseconds; during a blend, refresh it every sixth frame.
 - **Shadows**: one directional sun with a 4096 map, frustum fitted to what the camera looks at (about 0.85 times the camera distance as half-width, clamped), centred on the camera target and snapped to whole shadow texels. Without snapping, shadow edges crawl as the camera moves. `bias` of about -0.0002 and a `normalBias` proportional to scene scale remove acne.
+- **The shadow half-width is picked from a ladder, not a continuous float.** `shadowHalfFor` rounds the wanted size to a rung one eighth of an octave apart. The framing still follows the camera (each rung is about 9% from the next), but a camera that is still, or a preset that is blending, keeps a single texel size, so snapping to the texel grid produces one fixed centre instead of a new one every frame. A quality tier that halves the map therefore changes only the resolution, never where the shadow is centred.
+- **A quality change must not disturb a running blend.** Send the new shadow map size through `env.setShadowSize`; it swaps the render target and re-snaps on the new grid, while the blend's `from`/`to`/`t0` state keeps running untouched.
+- **Bloom is a function of the night factor, computed every frame** (`bloomFor` in `env-math.js`), from the same `night` value that drives the sky, fog and lamps, so the three never drift apart. A finished blend lands exactly on the preset's target.
 
 ## Night
 
 - Sun intensity near 0.15 with a blue tint, standing in for moonlight.
-- Windows, lamps and signs carry the scene: emissive materials (or a shader patch that lights windows by `uNight`) plus bloom. Bloom threshold drops and strength rises with night (0.9 to 0.75 threshold, 0.12 to 0.6 strength).
+- Windows, lamps and signs carry the scene: emissive materials (or a shader patch that lights windows by `uNight`) plus bloom. Bloom threshold drops and strength rises with night (0.9 to 0.75 threshold, 0.12 to 0.62 strength), interpolated by the night factor so a preset blend moves bloom in step with everything else.
 - Real lights are few, physically based (`decay: 2`, intensity in candela) and placed where light would really come from: floodlights on poles aimed at a facade, a lantern under a dome, lamps along a path. A light at ground level aimed up a wall lights the wall's base and nothing else.
 - Hide lights whose intensity is zero. Three.js still renders their shadow maps.
 - Floodlit pale surfaces with snow on them blow out quickly; scale flood intensity down when the scene is snowy.
