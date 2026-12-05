@@ -27,7 +27,13 @@ export class TextureHost {
         }
     }
 
-    static removeChild(parentInstance: BabylonEntity | undefined, child: AugmentedTexture): void {
+    static removeChild(parentInstance: BabylonEntity | undefined, child: AugmentedTexture, context?: { isDisposing?: boolean }): void {
+        // while an entity subtree is being detached for disposal the material keeps its texture
+        // reference: DisposeUtils releases the texture on its own once no material references it.
+        // Nulling the slot here would hide the texture from the reference-aware disposal.
+        if (context?.isDisposing) {
+            return;
+        }
         const textureType = child.kind;
         if (parentInstance && textureType in parentInstance) {
             //@ts-ignore

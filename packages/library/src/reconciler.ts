@@ -1,12 +1,12 @@
 import { version } from 'react';
 import ReactReconciler, { type FiberRoot } from 'react-reconciler';
 import { DefaultEventPriority, NoEventPriority } from 'react-reconciler/constants';
-import type { AbstractMesh } from '@babylonjs/core';
 import { isEqualWith } from 'lodash-es';
 import { Logger, BabylonPackages, isInstanceOf, builders, CollidingComponents } from '@dvmstudios/reactylon-common';
 import type { UpdatePayload, RootContainer, EngineContext, Instance, BabylonEntity } from '@types';
 import { Host, MaterialHost, TextureHost, MeshHost, AdvancedDynamicTextureHost, GuiHost, LightHost, CameraHost, GridHost /*, TransformNodeHost*/ } from './components/hosts';
 import ObjectUtils from '@utils/ObjectUtils';
+import { disposeEntity } from '@utils/DisposeUtils';
 import { BabylonElementsRetrievalMap, EntitiesRequiringParent, TransformKeysMap } from '@constants';
 import type { CoreHostProps, GuiHostProps } from '@props';
 import { inventory } from './core/inventory';
@@ -37,34 +37,42 @@ function removeChild(parentInstance: Instance | RootContainer, child: Instance) 
         [`child: ${child.name}`, child],
     ]);
     child.parent = null;
-    // remove recursively children
-    child.children.forEach((c: Instance) => removeChild(child, c));
+
+    // phase 1 - detach the whole subtree: handler cleanup (highlight layers, gui controls, ...) runs
+    // for every entity, while non-node resources (materials/textures) are collected. They cannot be
+    // disposed in place: depth-first disposal would release a material/texture while it is still
+    // referenced by a sibling entity or by another scene sharing the engine
+    const detachedResources: Array<BabylonEntity> = [];
+    detachSubtree(child, detachedResources);
+
     const index = parentInstance.children.findIndex(item => item.entity!.uniqueId === child.entity!.uniqueId);
     parentInstance.children.splice(index, 1);
     //@ts-ignore
     child.entity.handlers?.removeChild?.(parentInstance.entity, child.entity, { siblingIndex: index });
-    const disposeMaterialsAndTextures = shouldDisposeMaterialsAndTextures(child);
-    child.entity!.dispose?.(false, disposeMaterialsAndTextures);
+
+    // phase 2 - release: the top-level entity is disposed first, so Babylon cascades every
+    // descendant node (meshes, transform nodes, gui controls) and reference-aware disposal can be
+    // evaluated against the actual remaining references. Collected resources are then released one
+    // by one: shared ones survive, exclusive ones are freed, and every call is idempotent
+    disposeEntity(child.entity);
+    detachedResources.forEach(resource => disposeEntity(resource));
 }
 
-function shouldDisposeMaterialsAndTextures(_child: unknown) {
-    if (isInstanceOf(_child, 'AbstractMesh')) {
-        const child = _child as AbstractMesh;
-        // no material (i.e. "default material")
-        if (!child.material) {
-            return false;
+function detachSubtree(instance: Instance, detachedResources: Array<BabylonEntity>): void {
+    instance.children.forEach(child => {
+        child.parent = null;
+        const siblingIndex = instance.children.findIndex(item => item.entity!.uniqueId === child.entity!.uniqueId);
+        //@ts-ignore
+        child.entity.handlers?.removeChild?.(instance.entity, child.entity, { siblingIndex, isDisposing: true });
+        // Babylon cascades the disposal of node descendants (meshes, transform nodes, cameras, ...)
+        // when the top-level entity is released. Non-node entities (materials, textures, highlight
+        // layers, gui controls) are never cascaded, so they are collected to be released explicitly
+        if (!isInstanceOf(child.entity, 'Node')) {
+            detachedResources.push(child.entity as BabylonEntity);
         }
-        const associatedMeshesToMaterial = Object.values(child.material.meshMap!);
-        // material associated to multple meshes
-        if (associatedMeshesToMaterial.length > 1) {
-            return false;
-        }
-        // material is associated to one mesh but not the current (instance) we are removing
-        if (associatedMeshesToMaterial[0]?.id !== child.id) {
-            return false;
-        }
-    }
-    return true;
+        detachSubtree(child, detachedResources);
+    });
+    instance.children = [];
 }
 
 function prepareUpdate(instance: Instance, type: string, oldProps: CoreHostProps | GuiHostProps, newProps: CoreHostProps | GuiHostProps, internalHandle: any) {

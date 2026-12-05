@@ -88,7 +88,24 @@ export class MeshHost {
         }
     }
 
-    static removeChild(parentInstance: BabylonEntity, child: AugmentedMesh): void {}
+    static removeChild(parentInstance: BabylonEntity | undefined, child: AugmentedMesh): void {
+        // a mesh mounted at the root container is removed with an undefined parent
+        if (!parentInstance) {
+            return;
+        }
+        // when a mesh leaves an highlight layer it must be removed from the layer itself
+        // (observers and internal references included), not just detached from its parent reference
+        if (isInstanceOf(parentInstance, 'HighlightLayer')) {
+            const highlightLayer = parentInstance as BabylonEntity<HighlightLayer>;
+            // hasMesh keeps the removal idempotent: a repeated unmount of the same mesh is a no-op
+            if (highlightLayer.hasMesh?.(child)) {
+                highlightLayer.removeMesh(child);
+            }
+            if (child.highlightLayerParent === highlightLayer) {
+                child.highlightLayerParent = undefined;
+            }
+        }
+    }
 
     static prepareUpdate(): UpdatePayload {
         return {};

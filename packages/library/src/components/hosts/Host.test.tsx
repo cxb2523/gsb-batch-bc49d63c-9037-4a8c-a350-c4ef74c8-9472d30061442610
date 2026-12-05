@@ -92,6 +92,34 @@ describe('Hosts tests', () => {
         expect(boxChildren).toBeNull();
     });
 
+    test('should release the nested material and texture when a transform node subtree is removed', async () => {
+        const transformNodeName = 'transform-node';
+        const boxName = 'box';
+        const materialName = 'material';
+        const textureName = 'texture';
+        const { scene, rerender } = render(
+            <transformNode name={transformNodeName}>
+                <box name={boxName}>
+                    <standardMaterial name={materialName}>
+                        <texture name={textureName} kind='diffuseTexture' url={''} />
+                    </standardMaterial>
+                </box>
+            </transformNode>,
+        );
+        expect(scene.getTransformNodeById(transformNodeName)).toBeTruthy();
+        expect(scene.getMaterialById(materialName)).toBeTruthy();
+        expect(scene.getTextureByName(textureName)).toBeTruthy();
+
+        // remove the whole subtree only: Babylon cascades the nodes, Reactylon must also free
+        // the nested material and texture (they are not nodes and are never cascaded by Babylon)
+        rerender(<></>);
+
+        expect(scene.getTransformNodeById(transformNodeName)).toBeNull();
+        expect(scene.getMeshById(boxName)).toBeNull();
+        expect(scene.getMaterialById(materialName)).toBeNull();
+        expect(scene.getTextureByName(textureName)).toBeNull();
+    });
+
     test('should invoke onCreate when the box has been created', async () => {
         const handleCreate = jest.fn();
         const boxName = 'box';
