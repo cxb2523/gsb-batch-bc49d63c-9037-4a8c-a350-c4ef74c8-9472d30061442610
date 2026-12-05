@@ -1,0 +1,23 @@
+{
+    "compilerOptions": {
+        "outDir": "./",
+        "module": "esnext",
+        "target": "es6",
+        "moduleResolution": "bundler",
+        "esModuleInterop": true,
+        "declaration": false,
+        "noImplicitAny": true,
+        "removeComments": true,
+        "rootDir": "./src",
+        "types": ["node", "jest"],
+        "paths": {
+            "@store": ["./src/@store"],
+            "@types": ["./src/@types"],
+            "@constants": ["./src/@constants"],
+            "@utils/*": ["./src/@utils/*"],
+            "@classes/*": ["./src/@classes/*"]
+        }
+    },
+    "include": ["src/**/*.ts"],
+    "exclude": ["node_modules"]
+}

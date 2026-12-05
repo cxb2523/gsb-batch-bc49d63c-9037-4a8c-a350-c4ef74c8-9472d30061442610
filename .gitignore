@@ -1,0 +1,10 @@
+/node_modules
+.DS_Store
+/coverage
+/esm/
+/web/
+/index.d.ts
+/node.d.ts
+/index.node.cjs
+/index.cjs
+/docs
