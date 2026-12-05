@@ -1,0 +1,57 @@
+{
+  "name": "@triforge/uv-core",
+  "version": "0.1.2",
+  "description": "Blender-matched UV unwrapping algorithms for Three.js BufferGeometry — LSCM, ABF, Smart UV Project, seam cutting, island packing",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "package.json"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "node test/run-tests.js"
+  },
+  "keywords": [
+    "uv",
+    "unwrap",
+    "texture",
+    "three.js",
+    "blender",
+    "lscm",
+    "abf",
+    "threejs",
+    "webgl",
+    "uv-mapping",
+    "uv-unwrap",
+    "typescript",
+    "conformal-mapping"
+  ],
+  "license": "MIT",
+  "peerDependencies": {
+    "three": ">=0.128.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0",
+    "typescript": "^5.3.0"
+  },
+  "author": "Aftab Ibrahim Kazi",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AftabIbrahimKazi/triforge.git",
+    "directory": "st-uv-core"
+  },
+  "homepage": "https://github.com/AftabIbrahimKazi/triforge#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  }
+}

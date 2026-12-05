@@ -1,0 +1,56 @@
+{
+  "name": "@triforge/volume-core",
+  "version": "0.1.1",
+  "description": "Ray-marched volumetric fog, smoke, and fire rendering for Three.js — Blender Principled Volume shader equivalent",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "package.json"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "node test/run-tests.js"
+  },
+  "keywords": [
+    "volume",
+    "fog",
+    "smoke",
+    "fire",
+    "raymarching",
+    "three.js",
+    "blender",
+    "threejs",
+    "webgl",
+    "volumetric-rendering",
+    "typescript",
+    "vfx"
+  ],
+  "license": "MIT",
+  "peerDependencies": {
+    "three": ">=0.128.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0",
+    "typescript": "^5.3.0"
+  },
+  "author": "Aftab Ibrahim Kazi",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AftabIbrahimKazi/triforge.git",
+    "directory": "st-volume-core"
+  },
+  "homepage": "https://github.com/AftabIbrahimKazi/triforge#readme",
+  "publishConfig": {
+    "access": "public"
+  }
+}

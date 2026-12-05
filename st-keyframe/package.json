@@ -1,0 +1,52 @@
+{
+  "name": "@triforge/keyframe",
+  "version": "0.1.2",
+  "description": "Blender-matched keyframe animation driver for the Triforge Three.js ecosystem — tracks, clips, mixer, 30 easing functions, GSAP-compatible parameters",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "package.json"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "node test/run-tests.js",
+    "bench": "node bench/run-bench.js"
+  },
+  "keywords": [
+    "keyframe",
+    "animation",
+    "three.js",
+    "blender",
+    "tween",
+    "threejs",
+    "webgl",
+    "tweening",
+    "easing",
+    "typescript",
+    "gsap",
+    "motion-graphics"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.3.0"
+  },
+  "author": "Aftab Ibrahim Kazi",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AftabIbrahimKazi/triforge.git",
+    "directory": "st-keyframe"
+  },
+  "homepage": "https://github.com/AftabIbrahimKazi/triforge#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  }
+}

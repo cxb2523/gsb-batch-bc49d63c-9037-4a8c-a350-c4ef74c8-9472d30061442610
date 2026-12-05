@@ -1,0 +1,52 @@
+{
+  "name": "@triforge/metaball-core",
+  "version": "0.1.2",
+  "description": "Blender-style metaball system for Three.js — organic iso-surface blobs with live field evaluation and negative balls",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "node test/run-tests.js"
+  },
+  "license": "MIT",
+  "peerDependencies": {
+    "three": ">=0.128.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0",
+    "typescript": "^5.3.0"
+  },
+  "files": [
+    "dist",
+    "package.json"
+  ],
+  "author": "Aftab Ibrahim Kazi",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AftabIbrahimKazi/triforge.git",
+    "directory": "st-metaball-core"
+  },
+  "homepage": "https://github.com/AftabIbrahimKazi/triforge#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "keywords": [
+    "threejs",
+    "three.js",
+    "webgl",
+    "metaballs",
+    "isosurface",
+    "marching-cubes",
+    "typescript",
+    "blender"
+  ]
+}
