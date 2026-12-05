@@ -46,12 +46,12 @@ test('Changesets keeps docs private and versions the library with explicit relea
       run('git',['init','--quiet']);
       run('git',['add','.']);
       run('git',['-c','user.name=Release test','-c','user.email=release@example.invalid','commit','--quiet','-m','Fixture']);
-      const changeset=join(root,'node_modules/.bin/changeset');
-      const unchanged=spawnSync(changeset,['version'],{cwd:directory,encoding:'utf8'});
+      const changeset=join(root,'node_modules/@changesets/cli/bin.js');
+      const unchanged=spawnSync(process.execPath,[changeset,'version'],{cwd:directory,encoding:'utf8'});
       assert.match(unchanged.stdout,/No unreleased changesets found/);
       assert.equal(JSON.parse(await readFile(path,'utf8')).version,'1.0.0','No changeset means no release');
       await writeFile(join(directory,'.changeset/release-test.md'),`---\n"crt-shader": ${bump}\n---\n\nVerify the release pipeline.\n`);
-      run(changeset,['version']);
+      run(process.execPath,[changeset,'version']);
       assert.equal(JSON.parse(await readFile(path,'utf8')).version,version);
       assert.match(await readFile(join(directory,'packages/crt-shader/CHANGELOG.md'),'utf8'),/Verify the release pipeline/);
       for(const file of ['examples/package.json','docs/package.json']){

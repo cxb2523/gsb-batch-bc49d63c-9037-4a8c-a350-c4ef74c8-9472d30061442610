@@ -35,7 +35,7 @@ before(async () => {
       }));
     } }],
   });
-  files = new Map(result.outputFiles.map(file => [file.path.split('/').at(-1), file.text]));
+  files = new Map(result.outputFiles.map(file => [file.path.split(/[\\/]/).at(-1), file.text]));
   html = (await readFile(new URL('../index.html', import.meta.url), 'utf8'))
     .replace('/src/main.js', '/main.js')
     .replace('</head>', '<link rel="stylesheet" href="/main.css"></head>');

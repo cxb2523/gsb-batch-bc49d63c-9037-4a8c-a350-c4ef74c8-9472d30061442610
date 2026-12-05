@@ -38,7 +38,10 @@ test('all public JavaScript APIs have usable TypeScript declarations',()=>{
   `;
   const options={strict:true,noEmit:true,skipLibCheck:true,target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.NodeNext,moduleResolution:ts.ModuleResolutionKind.NodeNext,types:[],lib:['lib.es2022.d.ts','lib.dom.d.ts']};
   const host=ts.createCompilerHost(options),original=host.getSourceFile.bind(host);
-  host.getSourceFile=(name,version,...args)=>name===filename?ts.createSourceFile(name,source,version,true):original(name,version,...args);
+  const normalize=name=>name.replace(/\\/g,'/').toLowerCase(),isConsumer=name=>normalize(name)===normalize(filename);
+  host.getSourceFile=(name,version,...args)=>isConsumer(name)?ts.createSourceFile(name,source,version,true):original(name,version,...args);
+  const exists=host.fileExists.bind(host);
+  host.fileExists=name=>isConsumer(name)||exists(name);
   const diagnostics=ts.getPreEmitDiagnostics(ts.createProgram([filename],options,host));
   assert.equal(diagnostics.length,0,ts.formatDiagnosticsWithColorAndContext(diagnostics,{getCurrentDirectory:()=>root,getCanonicalFileName:name=>name,getNewLine:()=> '\n'}));
 });
