@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { GlyphAtlas } from './GlyphAtlas';
+import { computeCellCount } from './layout';
 import type { RendererConfig } from './types';
 
 import commonVertSrc from './shaders/common.vert.glsl';
@@ -65,11 +66,13 @@ export class AsciiRenderer {
     });
     this.atlasTex = this.buildAtlasTex();
 
-    // Render targets + materials
-    const size    = this.renderer.getSize(new THREE.Vector2());
-    this.edgeFBO  = this.makeEdgeFBO(size.x, size.y);
-    this.edgeMat  = this.makeEdgeMat(size.x, size.y);
-    this.asciiMat = this.makeAsciiMat(size.x, size.y);
+    // Render targets + materials.  FBO resolution and the character grid are
+    // both defined in physical backing-store pixels (DPR-scaled), never CSS
+    // pixels, so they match the actual canvas being drawn into.
+    const { width: pixelW, height: pixelH } = this.getPixelSize();
+    this.edgeFBO  = this.makeEdgeFBO(pixelW, pixelH);
+    this.edgeMat  = this.makeEdgeMat(pixelW, pixelH);
+    this.asciiMat = this.makeAsciiMat();
 
     // Scene graphs — one mesh per pass
     const edgeMesh  = new THREE.Mesh(this.geometry, this.edgeMat);
@@ -112,21 +115,24 @@ export class AsciiRenderer {
       || patch.fontFamily !== undefined;
 
     if (needsAtlas) this.rebuildAtlas();
+
+    // Cell size changes only affect grid density — recompute uCellCount from
+    // the current backing-store dimensions so it can never go stale.
+    if (patch.cellSize !== undefined) this.updateCellCount();
   }
 
   resize(cssWidth: number, cssHeight: number): void {
     this.renderer.setSize(cssWidth, cssHeight, false);
 
-    // Actual pixel dimensions after DPR scaling
-    const w = this.renderer.domElement.width;
-    const h = this.renderer.domElement.height;
+    // Actual backing-store pixel dimensions after DPR scaling
+    const { width: w, height: h } = this.getPixelSize();
 
     this.edgeFBO.setSize(w, h);
     this.edgeMat.uniforms['uTexelSize'].value.set(1 / w, 1 / h);
 
-    const cols = Math.max(1, Math.floor(cssWidth  / this.config.cellSize));
-    const rows = Math.max(1, Math.floor(cssHeight / this.config.cellSize));
-    this.asciiMat.uniforms['uCellCount'].value.set(cols, rows);
+    // Grid density is derived from the real canvas pixels, not the CSS size,
+    // so the character grid tracks the actual drawable surface at any DPR.
+    this.updateCellCount();
   }
 
   render(): void {
@@ -198,9 +204,12 @@ export class AsciiRenderer {
     const { data: px } = ctx.getImageData(0, 0, w, h);
 
     const { cellSize, charset } = this.config;
-    const n    = charset.length;
-    const cols = Math.max(1, Math.floor(w / cellSize));
-    const rows = Math.max(1, Math.floor(h / cellSize));
+    // Match the atlas: duplicate characters are packed only once.
+    const uniqueChars = [...new Set([...charset])];
+    const n    = uniqueChars.length;
+    // Same physical-pixel grid the shader uses for uCellCount, so the exported
+    // text has exactly one character per on-screen cell.
+    const { cols, rows } = computeCellCount(w, h, cellSize);
     const lines: string[] = [];
 
     for (let row = 0; row < rows; row++) {
@@ -222,7 +231,7 @@ export class AsciiRenderer {
         // Dense charset chars are at index 0 (@), sparse/space at index n-1.
         // High luminance = more fg pixels = denser character = lower index.
         const idx = Math.min(n - 1, Math.floor((1 - lum) * n));
-        line += charset[idx];
+        line += uniqueChars[idx];
       }
       lines.push(line);
     }
@@ -272,10 +281,10 @@ export class AsciiRenderer {
     });
   }
 
-  private makeAsciiMat(cssW: number, cssH: number): THREE.RawShaderMaterial {
+  private makeAsciiMat(): THREE.RawShaderMaterial {
     const { metrics } = this.atlas;
-    const cols = Math.max(1, Math.floor(cssW / this.config.cellSize));
-    const rows = Math.max(1, Math.floor(cssH / this.config.cellSize));
+    const { width: pixelW, height: pixelH } = this.getPixelSize();
+    const { cols, rows } = computeCellCount(pixelW, pixelH, this.config.cellSize);
 
     return new THREE.RawShaderMaterial({
       glslVersion:    THREE.GLSL3,
@@ -296,18 +305,43 @@ export class AsciiRenderer {
     });
   }
 
+  /**
+   * Push the current backing-store pixel size + cell size into the shader's
+   * uCellCount uniform.  Single code path used by construction, resize, and
+   * cellSize config updates so the grid can never diverge from the canvas.
+   */
+  private updateCellCount(): void {
+    const { width, height } = this.getPixelSize();
+    const { cols, rows } = computeCellCount(width, height, this.config.cellSize);
+    this.asciiMat.uniforms['uCellCount'].value.set(cols, rows);
+  }
+
+  /** Physical (DPR-scaled) backing-store dimensions of the WebGL canvas. */
+  private getPixelSize(): { width: number; height: number } {
+    const { width, height } = this.renderer.domElement;
+    return {
+      width:  Math.max(1, width),
+      height: Math.max(1, height),
+    };
+  }
+
   private rebuildAtlas(): void {
+    // Release the GPU resources backing the previous atlas before swapping it
+    // out, so no stale texture data can linger.
     this.atlasTex.dispose();
-    this.atlas    = new GlyphAtlas({
+    this.atlas = new GlyphAtlas({
       charset:    this.config.charset,
       fontSize:   this.config.fontSize,
       fontFamily: this.config.fontFamily,
     });
     this.atlasTex = this.buildAtlasTex();
 
+    // Update the texture, grid dimensions and character count atomically —
+    // all three describe the same atlas and must change together.
+    const { metrics } = this.atlas;
     const u = this.asciiMat.uniforms;
     u['uAtlas'].value     = this.atlasTex;
-    u['uAtlasDims'].value.set(this.atlas.metrics.cols, this.atlas.metrics.rows);
-    u['uCharCount'].value = this.atlas.metrics.charCount;
+    u['uAtlasDims'].value.set(metrics.cols, metrics.rows);
+    u['uCharCount'].value = metrics.charCount;
   }
 }

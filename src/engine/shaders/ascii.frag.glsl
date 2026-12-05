@@ -46,10 +46,13 @@ void main() {
   // Map intensity to a character index (dense chars at high intensity)
   float charIndex = floor(intensity * (uCharCount - 1.0));
 
-  // Locate the glyph cell in the atlas grid
+  // Locate the glyph cell in the atlas grid.  Three.js uploads CanvasTextures
+  // with flipY = true, so texture row 0 corresponds to the BOTTOM of the 2D
+  // atlas canvas.  Mirror the row index (rows - 1 - row) to land on the glyph
+  // that was actually drawn at `charIndex` top-to-bottom on the canvas.
   vec2 atlasCell = vec2(
     mod(charIndex, uAtlasDims.x),
-    floor(charIndex / uAtlasDims.x)
+    uAtlasDims.y - 1.0 - floor(charIndex / uAtlasDims.x)
   );
 
   // UV into the atlas at the sub-glyph position for this pixel

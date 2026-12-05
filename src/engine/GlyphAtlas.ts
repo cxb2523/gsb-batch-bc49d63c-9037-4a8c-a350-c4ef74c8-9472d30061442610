@@ -2,10 +2,16 @@
 // (white-on-black, power-of-two dimensions) so they can be uploaded once as a
 // WebGL texture.  The canvas is not appended to the DOM.
 //
-// Atlas layout: glyphs are packed left-to-right, top-to-bottom in a square grid.
-// Index 0 = charset[0] (densest character), index N-1 = charset[N-1] (sparest).
+// Atlas layout: glyphs are packed left-to-right, top-to-bottom in a square-ish
+// grid whose cells *uniformly* tile the power-of-two canvas.  Index 0 =
+// charset[0] (densest character), index N-1 = charset[N-1] (sparest).
+//
+// The packing metrics come from the DOM-free computeGlyphAtlasMetrics() helper
+// in layout.ts, which is also the reference used by the renderer and the unit
+// tests, so CPU drawing and GPU indexing can never disagree.
 
 import type { GlyphMetrics } from './types';
+import { computeGlyphAtlasMetrics } from './layout';
 
 export interface GlyphAtlasConfig {
   /** Characters sorted dense-to-sparse. */
@@ -24,6 +30,7 @@ export class GlyphAtlas {
     // Deduplicate while preserving order
     const chars = [...new Set([...charset])];
     const charCount = chars.length;
+    if (charCount === 0) throw new Error('[GlyphAtlas] charset must contain at least one character');
 
     // Probe glyph dimensions using an off-screen measurement canvas
     const probe = document.createElement('canvas');
@@ -36,14 +43,13 @@ export class GlyphAtlas {
     probe2d.font = fontSpec;
 
     // Use 'M' as the reference character — it is the widest in most monospace fonts
-    const glyphW = Math.ceil(probe2d.measureText('M').width);
+    const glyphW = Math.max(1, Math.ceil(probe2d.measureText('M').width));
     // Line height = 1.2× font size is the standard CSS default
-    const glyphH = Math.ceil(fontSize * 1.2);
+    const glyphH = Math.max(1, Math.ceil(fontSize * 1.2));
 
-    // Pack into a grid and size the atlas to the next power of two
-    const cols      = Math.ceil(Math.sqrt(charCount));
-    const rows      = Math.ceil(charCount / cols);
-    const atlasSize = nextPow2(Math.max(cols * glyphW, rows * glyphH));
+    // Grid + power-of-two sizing, including the uniform per-cell strides
+    const metrics = computeGlyphAtlasMetrics(charCount, glyphW, glyphH);
+    const { cols, cellW, cellH, atlasSize } = metrics;
 
     // Build the atlas canvas (not added to DOM)
     const canvas = document.createElement('canvas');
@@ -59,19 +65,16 @@ export class GlyphAtlas {
     ctx.font         = fontSpec;
     ctx.textBaseline = 'top';
 
+    // Draw each glyph at its uniform cell origin.  Using cellW/cellH (not the
+    // raw glyph dimensions) keeps the 2D packing identical to the uniform grid
+    // the fragment shader walks when it indexes glyphs by (col, row).
     chars.forEach((ch, i) => {
       const col = i % cols;
       const row = Math.floor(i / cols);
-      ctx.fillText(ch, col * glyphW, row * glyphH);
+      ctx.fillText(ch, col * cellW, row * cellH);
     });
 
     this.canvas  = canvas;
-    this.metrics = { glyphW, glyphH, cols, rows, atlasSize, charCount };
+    this.metrics = metrics;
   }
-}
-
-function nextPow2(n: number): number {
-  let p = 1;
-  while (p < n) p <<= 1;
-  return p;
 }

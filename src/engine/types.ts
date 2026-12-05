@@ -28,6 +28,13 @@ export interface GlyphMetrics {
   cols: number;
   /** Number of glyph rows in the atlas grid. */
   rows: number;
+  /**
+   * Uniform per-cell stride in atlas pixels.  The grid tiles the square atlas
+   * exactly: `cellW * cols === atlasSize` and `cellH * rows === atlasSize`.
+   * The GPU shader relies on this uniform tiling when indexing glyphs.
+   */
+  cellW: number;
+  cellH: number;
   /** Side length of the square power-of-two atlas canvas. */
   atlasSize: number;
   /** Total number of unique characters in the atlas. */
