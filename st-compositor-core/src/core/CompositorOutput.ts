@@ -106,8 +106,7 @@ export class CompositorOutput {
    * Must be called once before render(). Re-call after adding/removing passes.
    */
   async compile(): Promise<void> {
-    this._composer?.dispose()
-    this._composer = null
+    this._disposeComposer()
     this._compiled = false
 
     if (this.backend === 'pmndrs') {
@@ -139,9 +138,23 @@ export class CompositorOutput {
   }
 
   dispose(): void {
-    this._composer?.dispose()
-    this._composer = null
+    this._disposeComposer()
     this._compiled = false
+  }
+
+  /**
+   * Release the current composer and everything it owns.
+   * EffectComposer.dispose() frees only its render targets and internal copy
+   * pass; each added pass's GPU resources (ShaderMaterial, full-screen quad)
+   * must be disposed explicitly or they survive a re-compile / remove cycle.
+   */
+  private _disposeComposer(): void {
+    if (!this._composer) return
+    for (const pass of this._composer.passes) {
+      pass.dispose?.()
+    }
+    this._composer.dispose()
+    this._composer = null
   }
 
   // ── Three.js backend ──────────────────────────────────────────────────────
@@ -161,6 +174,13 @@ export class CompositorOutput {
     }
 
     const size = new Vector2()
+    // CSS (logical) render size, mirroring how EffectComposer sizes itself:
+    // it stores width/height in CSS pixels and applies the pixel ratio inside
+    // setSize() when forwarding the physical drawing-buffer size to each pass.
+    // Keeping the target in the same convention means GaussianBlur's
+    // `resolution` uniform (updated via setSize) always names the exact texel
+    // grid of the buffer it samples — one uniform step is exactly one pixel,
+    // so the blur radius never drifts when the window is resized.
     this._renderer.getSize(size)
 
     const target = new WebGLRenderTarget(size.x, size.y, {
@@ -184,7 +204,15 @@ export class CompositorOutput {
 
     for (const pass of activePasses) {
       const built = pass._buildThree(size.x, size.y, registry)
-      if (built !== null) addPass(built)
+      if (built === null || built === undefined) continue
+      // A node may expand into several chained passes (e.g. GaussianBlur's
+      // separable H+V pair). Add them in returned order; the composer's
+      // read/write buffer swaps wire each one to the previous output.
+      if (Array.isArray(built)) {
+        for (const subPass of built) addPass(subPass)
+      } else {
+        addPass(built)
+      }
     }
 
     // Required since Three.js r152 to write to screen correctly
@@ -251,8 +279,14 @@ export class CompositorOutput {
 
 // ── Internal interface ────────────────────────────────────────────────────────
 
+interface DisposablePass {
+  dispose?(): void
+}
+
 interface ComposerLike {
   render():                      void
   setSize(w: number, h: number): void
   dispose():                     void
+  /** Ordered pass chain; walked on teardown so GPU pass resources are freed. */
+  passes:                        DisposablePass[]
 }

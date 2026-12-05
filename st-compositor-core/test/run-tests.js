@@ -11,15 +11,30 @@ import {
   Vignette, FilmGrain, ColorBalance, HueSaturation,
   BrightnessContrast, Gamma, Exposure, Mix, Pixelate, Sharpen,
   AlphaOver, SetAlpha, ZCombine, SeparateRGBA, CombineRGBA, SSAO, SSR,
-  MotionBlur, LensFlare, GlareStreaks, CompositorOutput,
+  MotionBlur, LensFlare, GlareStreaks, GaussianBlur, CompositorOutput,
 } from '../dist/index.js'
 
 let passed = 0
 let failed = 0
+// Async tests (anything returning a promise) are tracked here and awaited
+// before the summary, so a rejection counts as a failure with the correct
+// exit code instead of escaping as an unhandled rejection.
+const pending = []
 
 function test(name, fn) {
   try {
-    fn()
+    const result = fn()
+    if (result && typeof result.then === 'function') {
+      pending.push(result.then(
+        () => { console.log(`  ✓ ${name}`); passed++ },
+        (err) => {
+          console.error(`  ✗ ${name}`)
+          console.error(`    ${err && err.message ? err.message : err}`)
+          failed++
+        }
+      ))
+      return
+    }
     console.log(`  ✓ ${name}`)
     passed++
   } catch (err) {
@@ -445,7 +460,222 @@ test('GlareStreaks caps huge length and streaks values', () => {
   assert.ok(!/NaN|Infinity/.test(src), 'NaN/Infinity leaked into generated GLSL')
 })
 
+// ── GaussianBlur — separable H+V blur, resolution tracking, lifecycle ─────────
+
+console.log('\nGaussianBlur — separable blur')
+
+// Fake ShaderPass: records the shader it was built with, mimics the real
+// ShaderPass surface the node relies on (uniforms, setSize override slot,
+// dispose), and counts disposals so GPU-resource leaks are observable.
+let fakePassSeq = 0
+class FakeShaderPass {
+  constructor(shader) {
+    this.id = ++fakePassSeq
+    this.shader = shader
+    this.uniforms = shader.uniforms
+    this.disposed = false
+  }
+  // The real Pass base class exposes a no-op setSize; GaussianBlur overrides it.
+  setSize() {}
+  dispose() { this.disposed = true }
+}
+const gaussianRegistry = { ShaderPass: FakeShaderPass }
+
+test('GaussianBlur constructs with defaults (sigma=2, passes=2)', () => {
+  const p = new GaussianBlur()
+  assert.strictEqual(p.passType, 'GaussianBlur')
+  assert.strictEqual(p.parameters.sigma, 2)
+  assert.strictEqual(p.parameters.passes, 2)
+  assert.ok(p instanceof BasePass)
+})
+
+test('GaussianBlur _threePassDeps returns ShaderPass', () => {
+  assert.deepStrictEqual(new GaussianBlur()._threePassDeps(), ['ShaderPass'])
+})
+
+test('GaussianBlur _buildThree throws when ShaderPass missing', () => {
+  assert.throws(() => new GaussianBlur()._buildThree(1920, 1080, {}), /ShaderPass not found/)
+})
+
+test('GaussianBlur passes>=2 returns TWO ordered channels: horizontal then vertical', () => {
+  const built = new GaussianBlur({ sigma: 2, passes: 2 })._buildThree(1920, 1080, gaussianRegistry)
+  assert.ok(Array.isArray(built), 'separable blur must return an array of channels')
+  assert.strictEqual(built.length, 2, 'passes>=2 expands to exactly two shader passes')
+  assert.strictEqual(built[0].uniforms.horizontal.value, 1.0, 'first channel is horizontal')
+  assert.strictEqual(built[1].uniforms.horizontal.value, 0.0, 'second channel is vertical')
+  assert.notStrictEqual(built[0], built[1], 'the two channels are distinct pass instances')
+})
+
+test('GaussianBlur passes=1 returns a single horizontal-only channel', () => {
+  const built = new GaussianBlur({ passes: 1 })._buildThree(1920, 1080, gaussianRegistry)
+  assert.ok(Array.isArray(built), 'single-direction mode still returns an array')
+  assert.strictEqual(built.length, 1, 'passes=1 produces exactly one shader pass')
+  assert.strictEqual(built[0].uniforms.horizontal.value, 1.0, 'the single channel is horizontal')
+})
+
+test('GaussianBlur seeds resolution from the build size, not a hard-coded 1920x1080', () => {
+  const built = new GaussianBlur()._buildThree(800, 600, gaussianRegistry)
+  for (const channel of built) {
+    assert.deepStrictEqual(channel.uniforms.resolution.value, [800, 600])
+    assert.ok(!/1920|1080/.test(channel.shader.fragmentShader), 'no baked-in reference resolution in GLSL')
+  }
+})
+
+test('GaussianBlur setSize tracks the composer drawing-buffer size on resize', () => {
+  const built = new GaussianBlur()._buildThree(800, 600, gaussianRegistry)
+  // EffectComposer.setSize forwards physical (drawing-buffer) pixels to every pass.
+  for (const channel of built) channel.setSize(1280, 720)
+  for (const channel of built) {
+    assert.deepStrictEqual(channel.uniforms.resolution.value, [1280, 720])
+  }
+  // The texel step is derived in-shader as 1/resolution, so a fixed sigma keeps
+  // the same pixel radius at any resolution.
+  assert.ok(built[0].shader.fragmentShader.includes('vec2 texel = 1.0 / resolution;'))
+})
+
+test('GaussianBlur keeps the 7-tap kernel semantics driven by sigma', () => {
+  const built = new GaussianBlur({ sigma: 3.5, passes: 2 })._buildThree(64, 64, gaussianRegistry)
+  const src = built[0].shader.fragmentShader
+  assert.strictEqual(built[0].uniforms.sigma.value, 3.5)
+  assert.strictEqual(loopBounds(src).every((b) => b === 7), true, 'kernel loop stays bounded to 7 taps')
+  // Symmetric normalised weights: first and last baked weights must match.
+  const weights = [...src.matchAll(/weights\[\d\]\s*=\s*([0-9.]+);/g)].map((m) => Number(m[1]))
+  assert.strictEqual(weights.length, 7)
+  assert.ok(Math.abs(weights[0] - weights[6]) < 1e-9, 'kernel is symmetric')
+  const sum = weights.reduce((a, b) => a + b, 0)
+  assert.ok(Math.abs(sum - 1) < 1e-6, `kernel weights normalise to 1 (got ${sum})`)
+})
+
+// ── GaussianBlur × CompositorOutput integration (real compile path) ───────────
+
+function makeRenderer(cssWidth, cssHeight, pixelRatio = 1) {
+  return {
+    getSize: (v) => v.set(cssWidth, cssHeight),
+    getPixelRatio: () => pixelRatio,
+    getDrawingBufferSize: (v) => v.set(cssWidth * pixelRatio, cssHeight * pixelRatio),
+    setSize() {},
+    render() {},
+  }
+}
+
+async function compileWith(passNodes, renderer = makeRenderer(640, 480)) {
+  const comp = new CompositorOutput({ renderer, scene: {}, camera: {} })
+  for (const node of passNodes) comp.add(node)
+  await comp.compile()
+  // Strip the fixed RenderPass head and OutputPass tail; only user passes remain.
+  const middle = comp._composer.passes.slice(1, -1)
+  return { comp, middle }
+}
+
+// Track GPU-resource disposal without a GL context: wrap dispose on every
+// material and render target the composer created.
+function spyDisposal(composer) {
+  const disposed = { materials: 0, targets: 0 }
+  for (const pass of composer.passes) {
+    if (pass.material) {
+      const original = pass.material.dispose.bind(pass.material)
+      pass.material.dispose = () => { disposed.materials++; original() }
+    }
+  }
+  for (const target of [composer.renderTarget1, composer.renderTarget2]) {
+    const original = target.dispose.bind(target)
+    target.dispose = () => { disposed.targets++; original() }
+  }
+  return disposed
+}
+
+test('CompositorOutput expands GaussianBlur into two chained, ordered channels', async () => {
+  const { comp, middle } = await compileWith([new GaussianBlur({ passes: 2 })])
+  assert.strictEqual(middle.length, 2, 'H and V channels are both added to the composer')
+  assert.strictEqual(middle[0].uniforms.horizontal.value, 1.0, 'horizontal channel comes first')
+  assert.strictEqual(middle[1].uniforms.horizontal.value, 0.0, 'vertical channel comes second')
+  comp.dispose()
+})
+
+test('CompositorOutput passes=1 adds a single channel', async () => {
+  const { comp, middle } = await compileWith([new GaussianBlur({ passes: 1 })])
+  assert.strictEqual(middle.length, 1)
+  assert.strictEqual(middle[0].uniforms.horizontal.value, 1.0)
+  comp.dispose()
+})
+
+test('CompositorOutput feeds the drawing-buffer size into both channels', async () => {
+  // pixelRatio 2 → physical 1280×960 even though the CSS size is 640×480.
+  const { comp, middle } = await compileWith(
+    [new GaussianBlur({ passes: 2 })],
+    makeRenderer(640, 480, 2)
+  )
+  for (const channel of middle) {
+    assert.deepStrictEqual(channel.uniforms.resolution.value, [1280, 960],
+      'resolution must track physical drawing-buffer pixels, not CSS pixels or 1920x1080')
+  }
+  // The composer stores its logical size in CSS pixels and applies the pixel
+  // ratio itself when forwarding sizes, matching EffectComposer's convention.
+  assert.strictEqual(comp._composer._width, 640)
+  assert.strictEqual(comp._composer._height, 480)
+  assert.strictEqual(comp._composer._pixelRatio, 2)
+  comp.dispose()
+})
+
+test('CompositorOutput.setSize fans the new size out to the blur channels', async () => {
+  const { comp, middle } = await compileWith([new GaussianBlur({ passes: 2 })])
+  comp.setSize(1024, 768)
+  for (const channel of middle) {
+    assert.deepStrictEqual(channel.uniforms.resolution.value, [1024, 768],
+      'resize must update the texel step so the pixel blur radius does not drift')
+  }
+  comp.dispose()
+})
+
+test('CompositorOutput skips the whole group when GaussianBlur.enabled=false', async () => {
+  const blur = new GaussianBlur({ passes: 2 })
+  blur.enabled = false
+  const { comp, middle } = await compileWith([blur])
+  assert.strictEqual(middle.length, 0, 'neither H nor V channel may be compiled')
+  comp.dispose()
+})
+
+test('CompositorOutput recompile disposes old channels and render targets (no leak)', async () => {
+  const blur = new GaussianBlur({ passes: 2 })
+  const { comp } = await compileWith([blur])
+  const oldComposer = comp._composer
+  const oldChannels = oldComposer.passes.slice(1, -1)
+  assert.strictEqual(oldChannels.length, 2)
+  const disposed = spyDisposal(oldComposer)
+  // RenderPass owns no material; the material-bearing passes are H, V and Output.
+  const oldMaterialCount = oldComposer.passes.filter((c) => c.material).length
+  assert.strictEqual(oldMaterialCount, 3)
+
+  await comp.compile() // must tear the previous round down before rebuilding
+
+  assert.strictEqual(disposed.materials, 3,
+    'every previous-round shader material (H + V + Output) is disposed')
+  assert.strictEqual(disposed.targets, 2, 'both previous-round render targets are disposed')
+  assert.notStrictEqual(comp._composer, oldComposer, 'a fresh composer replaces the old one')
+  const rebuilt = comp._composer.passes.slice(1, -1)
+  assert.strictEqual(rebuilt.length, 2, 'the new round rebuilds both channels')
+  assert.ok(rebuilt.every((c) => !oldChannels.includes(c)), 'no stale channel instance survives')
+  comp.dispose()
+})
+
+test('CompositorOutput remove leaves no residual blur channels after recompile', async () => {
+  const blur = new GaussianBlur({ passes: 2 })
+  const comp = new CompositorOutput({ renderer: makeRenderer(640, 480), scene: {}, camera: {} })
+  comp.add(blur)
+  await comp.compile()
+  assert.strictEqual(comp._composer.passes.slice(1, -1).length, 2)
+
+  comp.remove(blur)
+  await comp.compile()
+  assert.strictEqual(comp._composer.passes.slice(1, -1).length, 0,
+    'removing the node then recompiling leaves no H/V channels behind')
+  assert.strictEqual(comp.passes.length, 0)
+  comp.dispose()
+})
+
 // ── Summary ───────────────────────────────────────────────────────────────────
+
+await Promise.all(pending)
 
 console.log(`\n${passed + failed} tests: ${passed} passed, ${failed} failed\n`)
 if (failed > 0) process.exit(1)
