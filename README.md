@@ -128,9 +128,22 @@ Then open the printed URL and drop a RAW file onto the window.
 ```sh
 cargo test -p rawcore --release        # decoder, colour, encoders
 node web/src/film/selftest.ts          # film and chemistry model
+node web/src/gpu/optics.selftest.ts    # v0.7 optics + soft-proof acceptance (headless Chrome)
+node web/src/gpu/proof-consistency.selftest.ts
+                                       # soft-proof state consistency: A1-A5 (headless Chrome)
+node web/src/ui/optics.selftest.ts     # proof/optics panel controls (node DOM stub)
 node tools/verify.mjs                  # end-to-end, headless, real RAW files
 node tools/bench.mjs                   # performance budgets
 ```
+
+The two GPU selftests bundle themselves with esbuild and drive headless Chrome
+over CDP (SwiftShader by default; `OPTICS_GL=hw` / `PROOF_GL=hw` uses the real
+GPU; `CHROME_BIN` overrides the browser). `proof-consistency.selftest.ts` is
+the soft-proof regression: switching spaces rebinds the state-bound
+`ProofSession`, preview and 16-bit export are pixel-exact for every space,
+switching proof off returns the exact unproofed baseline, gamut markers
+recompute from the current space's `fwd`, and a rapid sRGB → Display P3
+switch ends on the last space only.
 
 `tools/verify.mjs` builds the production bundle, serves it, drives headless
 Chrome over the DevTools protocol and asserts on rendered pixels. Put a few RAW

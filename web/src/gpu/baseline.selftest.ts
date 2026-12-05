@@ -227,7 +227,7 @@ const nodeProcess = (): AnyRecord =>
 async function runDriver(): Promise<void> {
   const { spawn, spawnSync } = await nodeImport('node:child_process');
   const {
-    createReadStream, mkdtempSync, readFileSync, statSync, writeFileSync,
+    createReadStream, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync,
   } = await nodeImport('node:fs');
   const http = (await nodeImport('node:http')).default;
   const os = (await nodeImport('node:os')).default;
@@ -238,9 +238,46 @@ async function runDriver(): Promise<void> {
   const HERE = path.dirname(fileURLToPath(import.meta.url));
   const WEB = path.resolve(HERE, '..', '..');
   const BASELINE = path.join(HERE, 'selftest', 'baseline.json');
-  const CDP_PORT = 9419;
+  const CDP_PORT = Number(process.env.BASELINE_CDP_PORT ?? 9419);
   const CHROME = process.env.CHROME_BIN
-    ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+    ?? (process.platform === 'win32'
+      ? [
+          'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+          'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+          path.join(process.env.LOCALAPPDATA ?? '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        ].find((c: string) => { try { return statSync(c).isFile(); } catch { return false; } })
+      : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+  // Windows Node cannot spawn the POSIX .bin/esbuild shim.
+  const esbuild = (args: string[]): { command: string; args: string[] } =>
+    process.platform === 'win32'
+      ? { command: process.execPath, args: [path.join(WEB, 'node_modules', 'esbuild', 'bin', 'esbuild'), ...args] }
+      : { command: path.join(WEB, 'node_modules', '.bin', 'esbuild'), args };
+  // Restore the real Windows profile env for Chrome CDP when the agent host
+  // has redirected USERPROFILE/LOCALAPPDATA (Chrome 136+ restriction).
+  const chromeEnv = (): Record<string, string | undefined> => {
+    const env: Record<string, string | undefined> = { ...(process.env as Record<string, string | undefined>) };
+    if (process.platform !== 'win32') return env;
+    const up = String(env.USERPROFILE ?? '');
+    const realProfile = /^[A-Za-z]:\\Users\\[^\\]+$/.test(up)
+      && (() => { try { return statSync(path.join(up, 'AppData', 'Local')).isDirectory(); } catch { return false; } })();
+    if (realProfile) return env;
+    let real = 'C:\\Users\\Administrator';
+    try {
+      const usersDir = path.join(env.SystemDrive ?? 'C:', '\\', 'Users');
+      for (const name of readdirSync(usersDir) as string[]) {
+        if (name === 'Public' || name === 'Default' || name.startsWith('Codex')) continue;
+        const cand = path.join(usersDir, name);
+        try {
+          if (statSync(path.join(cand, 'AppData', 'Local', 'Google', 'Chrome')).isDirectory()) { real = cand; break; }
+        } catch { /* skip */ }
+      }
+    } catch { /* fall through */ }
+    env.USERPROFILE = real;
+    env.HOME = real;
+    env.LOCALAPPDATA = path.join(real, 'AppData', 'Local');
+    env.APPDATA = path.join(real, 'AppData', 'Roaming');
+    return env;
+  };
   const WRITE = process.env.BASELINE_WRITE === '1';
   const sleep = (ms: number): Promise<void> =>
     new Promise((r) => { setTimeout(r, ms); });
@@ -249,12 +286,13 @@ async function runDriver(): Promise<void> {
   writeFileSync(path.join(tmp, 'entry.ts'),
     `import { runBaselineSelftest } from ${JSON.stringify(path.join(HERE, 'baseline.selftest.ts'))};\n`
     + 'runBaselineSelftest();\n');
-  const bundle = spawnSync(path.join(WEB, 'node_modules', '.bin', 'esbuild'), [
+  const bundleCmd = esbuild([
     path.join(tmp, 'entry.ts'), '--bundle', '--format=esm', '--external:node:*',
     `--outfile=${path.join(tmp, 'bundle.js')}`,
-  ], { stdio: 'inherit' });
+  ]);
+  const bundle = spawnSync(bundleCmd.command, bundleCmd.args, { stdio: 'inherit' });
   if (bundle.status !== 0) {
-    console.error('esbuild bundle failed');
+    console.error('esbuild bundle failed', bundle.error?.message ?? '');
     process.exit(1);
   }
   writeFileSync(path.join(tmp, 'index.html'),
@@ -287,7 +325,7 @@ async function runDriver(): Promise<void> {
     `--remote-debugging-port=${CDP_PORT}`,
     `--user-data-dir=${path.join(tmp, 'profile')}`,
     '--window-size=800,600', 'about:blank',
-  ], { stdio: 'ignore' });
+  ], { stdio: 'ignore', env: chromeEnv() });
 
   const getJson = (p: string): Promise<{ type: string; webSocketDebuggerUrl: string }[]> =>
     new Promise((resolve, reject) => {

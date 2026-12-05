@@ -1224,11 +1224,13 @@ try {
     stageAfterFrame.maxAbs === 0,
     `max |delta| over the whole canvas ${stageAfterFrame.maxAbs.toFixed(3)}/255`);
 
-  // --- 12. soft proofing marks what will not print, and changes no file ----
+  // --- 12. soft proofing marks what will not print, and the FILE shares it ---
   // A Rec.2020 green sits far outside sRGB. With the gamut warning on it must
-  // be painted flat grey on the stage; the exported file must not move by one
-  // code value, because proofing is a way of LOOKING (docs/darkroom.md
-  // section 6), not a rendering intent applied to the file.
+  // be painted flat grey on the stage. Since task 68713 the proof transform
+  // (same state-bound matrices and paper white/black as the preview) is applied
+  // to the exported file too — only the grey marker paint stays screen-only —
+  // so a proof-on export digest differs from the unproofed one, while switching
+  // proof off reproduces the exact unproofed file.
   await evalJs(`(window.__lum.command('reset'), window.__lum.setFilm(null), true)`);
   await evalJs(`(window.__lum.command('zoom-100'), true)`);
   const proof = await evalJs(`(async () => {
@@ -1241,22 +1243,24 @@ try {
     const before = await window.__pv.halves();
     const digestOf = async () => (await window.__lum.exportBlobRaw({
       format: 'png16', maxDim: 700, filenameBase: 'verify', bands: true, stream: true })).digest;
-    const fileOff = await digestOf();
     const setProof = async (p) => {
       window.__lum.patch({ proof: p });
       await new Promise((r) => setTimeout(r, 550));
     };
+    const fileOff = await digestOf();
     await setProof({ enabled: true, space: 'srgb', intent: 'relative',
       gamutWarning: true, simulatePaper: false });
     const warned = await window.__pv.halves();
-    const fileOn = await digestOf();
+    const fileSrgb = await digestOf();
     await setProof({ enabled: true, space: 'fogra39-cmyk', intent: 'relative',
       gamutWarning: false, simulatePaper: true });
     const paper = await window.__pv.halves();
+    const filePaper = await digestOf();
     await setProof({ enabled: false, space: 'srgb', intent: 'relative',
       gamutWarning: false, simulatePaper: false });
     const restored = await window.__pv.halves();
-    return { before, warned, paper, restored, fileOff, fileOn };
+    const fileOffAgain = await digestOf();
+    return { before, warned, paper, restored, fileOff, fileSrgb, filePaper, fileOffAgain };
   })()`);
   const grey = (p) => Math.max(Math.abs(p.r - p.g), Math.abs(p.g - p.b));
   check('proof: the gamut warning paints what sRGB cannot print, and only that',
@@ -1278,9 +1282,13 @@ try {
     + `${proof.paper.mid.g.toFixed(0)}/${proof.paper.mid.b.toFixed(0)} on FOGRA39 paper; `
     + `restoring leaves ${Math.abs(proof.restored.mid.b - proof.before.mid.b).toFixed(4)}/255 `
     + 'of difference');
-  check('proof: an export is byte-identical with proofing engaged',
-    proof.fileOff === proof.fileOn && String(proof.fileOff).length > 0,
-    `digest ${proof.fileOff} proofing off, ${proof.fileOn} proofing on`);
+  check('proof: the exported file shares the preview proof (matrices + paper)',
+    String(proof.fileSrgb).length > 0 && proof.fileSrgb !== proof.fileOff
+      && proof.filePaper !== proof.fileOff && proof.fileSrgb !== proof.filePaper,
+    `digest off=${proof.fileOff} srgb=${proof.fileSrgb} fogra=${proof.filePaper}`);
+  check('proof: switching proof off reproduces the exact unproofed file',
+    proof.fileOffAgain === proof.fileOff,
+    `digest ${proof.fileOff} before, ${proof.fileOffAgain} after switching off`);
 
   // --- 13. noise reduction cleans the sensor, not the film ------------------
   // docs/darkroom.md section 4 puts noise reduction BEFORE the film block, and

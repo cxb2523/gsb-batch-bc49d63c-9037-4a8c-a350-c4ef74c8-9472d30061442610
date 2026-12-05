@@ -1269,8 +1269,11 @@ uniform mat3 uCsc;      // linear Rec.2020 -> linear sRGB
 uniform float uDither;  // 0 or 1/255
 uniform vec3 uStage;    // stage background, already sRGB-encoded
 uniform float uClipWarn; // 0 off, 1 paint clipped highlights/shadows
-// -- soft proofing (docs/darkroom.md section 7). DISPLAY ONLY: the export and
-// the histogram bind uProof = 0, so a proof can never reach a file.
+// -- soft proofing (docs/darkroom.md section 7). Bound by the canvas, the
+// renderDisplay probe and the export paths from the SAME ProofSession frame,
+// so preview and file share matrices and paper. The export passes a proof view
+// with uProofWarn = 0: the flat-grey gamut marker is a screen overlay and is
+// never baked into a file. The histogram and thumbnails bind uProof = 0.
 uniform int uProof;      // 0 off, 1 relative colorimetric, 2 perceptual
 uniform mat3 uProofM;    // linear Rec.2020 -> the proofed space, white to white
 uniform mat3 uProofBack; // the proofed space -> linear sRGB

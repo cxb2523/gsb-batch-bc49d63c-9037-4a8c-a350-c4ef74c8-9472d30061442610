@@ -10,7 +10,7 @@
 
 import type {
   ColorState, ColorWheel, DetailState, EditState, LensState, PerspectiveState,
-  ProofState,
+  ProofIntent, ProofState,
 } from '../types';
 import { DEFAULT_EDIT_STATE } from '../types';
 import type { Mat3 } from './colormath';
@@ -606,7 +606,19 @@ export interface ProofMatrices {
   paperBlack: Float32Array;
 }
 
-const proofCache = new Map<string, ProofMatrices>();
+/**
+ * Memo for the PER-SPACE MATHS. A ProofMatrices bundle is a pure function of
+ * the space id — primaries, white and Dmax are frozen data — so this Map is
+ * only a compute cache: it never decides which space is live, and every path
+ * (canvas preview, the renderDisplay probe, one-shot and banded export, CPU
+ * gamut markers) sharing the same bundle for a space is exactly what keeps the
+ * three paths on the SAME matrices and paper values.
+ *
+ * The lifecycle of the ACTIVE proof parameters is bound to the current
+ * ProofState by {@link ProofSession}; render paths must resolve through a
+ * session instead of calling proofMatrices(proof.space) ad hoc.
+ */
+const proofCache = new Map<ProofState['space'], ProofMatrices>();
 
 export function proofMatrices(id: ProofState['space']): ProofMatrices {
   const hit = proofCache.get(id);
@@ -653,9 +665,107 @@ export function proofMatrices(id: ProofState['space']): ProofMatrices {
   return out;
 }
 
+/** The inert proof state every path falls back to when proofing is off. */
+export const PROOF_STATE_OFF: ProofState = { ...DEFAULT_EDIT_STATE.proof };
+
+/**
+ * The proof parameters of ONE render, resolved from the current ProofState.
+ * `ProofSession.sync` fills and returns a reusable frame, so the render loop
+ * reads these fields and uploads uniforms without allocating a matrix or a
+ * parameter object per frame.
+ */
+export interface ProofFrame {
+  /** False while proofing is off: callers must take the unproofed branch. */
+  active: boolean;
+  /** The bound space id; null while inactive. */
+  space: ProofState['space'] | null;
+  intent: ProofIntent;
+  gamutWarning: boolean;
+  simulatePaper: boolean;
+  /** The current space's shared matrix/paper bundle; null while inactive. */
+  matrices: ProofMatrices | null;
+}
+
+export function newProofFrame(): ProofFrame {
+  return {
+    active: false, space: null, intent: 'relative',
+    gamutWarning: false, simulatePaper: false, matrices: null,
+  };
+}
+
+/**
+ * The state-bound proof binding.
+ *
+ * One session lives on the GPU pipeline and is shared by the canvas draw, the
+ * `renderDisplay` preview probe, the one-shot export and every band of the
+ * banded export, and by the CPU gamut-marker check. Preview, gamut markers
+ * and export therefore resolve the SAME current matrices and paper white/black
+ * instead of each path caching its own answer.
+ *
+ * Cache lifecycle is bound to the current proof STATE:
+ *  - proof disabled -> the frame is inactive and releases its bundle
+ *    reference; callers bind uProof = 0 and skip the proof branch entirely;
+ *  - enabled in space X -> the frame binds X's immutable per-space bundle;
+ *  - X switched to Y -> the next sync rebinds Y before the draw, so no X
+ *    matrix, paper value or marker decision survives the switch;
+ *  - toggled off then on -> the off transition cleared the binding, and the
+ *    re-enable binds the CURRENT space (a rebuild through the memo), never a
+ *    space captured earlier;
+ *  - rapid switches -> synchronous sync calls converge on the last state; the
+ *    frame always describes exactly the last selected space.
+ *
+ * `sync` mutates and returns the SAME ProofFrame on every call; the matrices
+ * reference changes only when the enabled space changes, and the bundles
+ * themselves are stable shared objects — the render loop never allocates a new
+ * matrix object.
+ */
+export class ProofSession {
+  private readonly frame: ProofFrame = newProofFrame();
+  private signature = '';
+
+  sync(proof: ProofState): ProofFrame {
+    const sig = proof.enabled
+      ? `on:${proof.space}:${proof.intent}:${proof.gamutWarning ? 1 : 0}:${proof.simulatePaper ? 1 : 0}`
+      : 'off';
+    if (sig === this.signature) return this.frame;
+    this.signature = sig;
+    const f = this.frame;
+    f.intent = proof.intent;
+    f.gamutWarning = proof.gamutWarning;
+    f.simulatePaper = proof.simulatePaper;
+    if (!proof.enabled) {
+      // Lifecycle boundary: leaving the proof state releases the active
+      // binding. The next enabled sync rebuilds from the current space.
+      f.active = false;
+      f.space = null;
+      f.matrices = null;
+      return f;
+    }
+    f.active = true;
+    f.space = proof.space;
+    f.matrices = proofMatrices(proof.space);
+    return f;
+  }
+
+  /** Drop the bound signature (context rebuild, test reset); next sync rebinds. */
+  invalidate(): void {
+    this.signature = '';
+  }
+}
+
 /** True when proofing changes nothing about the displayed image. */
 export function proofIsInert(s: EditState): boolean {
   return !proofOf(s).enabled;
+}
+
+/** Gamut test against an explicit fwd matrix, with the shader's tolerance. */
+function rgb2020OutOfGamut(fwd: Float32Array, rgb2020: readonly number[]): boolean {
+  for (let r = 0; r < 3; r++) {
+    const v = fwd[r * 3] * rgb2020[0] + fwd[r * 3 + 1] * rgb2020[1]
+      + fwd[r * 3 + 2] * rgb2020[2];
+    if (v < -1e-4 || v > 1 + 1e-4) return true;
+  }
+  return false;
 }
 
 /**
@@ -663,12 +773,32 @@ export function proofIsInert(s: EditState): boolean {
  * display shader makes: any destination component below 0 or above 1.
  */
 export function outOfGamut(id: ProofState['space'], rgb2020: readonly number[]): boolean {
-  const m = proofMatrices(id).fwd;
-  for (let r = 0; r < 3; r++) {
-    const v = m[r * 3] * rgb2020[0] + m[r * 3 + 1] * rgb2020[1] + m[r * 3 + 2] * rgb2020[2];
-    if (v < -1e-4 || v > 1 + 1e-4) return true;
-  }
-  return false;
+  return rgb2020OutOfGamut(proofMatrices(id).fwd, rgb2020);
+}
+
+/**
+ * Gamut-marker predicate for the SESSION'S CURRENT binding. Marker layers and
+ * the verification harness call this after `session.sync(state)`, so markers
+ * are judged with the live space's fwd matrix. After a space switch the marker
+ * buffer must be cleared or recomputed from a fresh sync — the GPU shader does
+ * exactly that per fragment on every frame from the freshly bound uniform.
+ */
+export function proofFrameOutOfGamut(frame: ProofFrame, rgb2020: readonly number[]): boolean {
+  return frame.active && frame.matrices !== null
+    && rgb2020OutOfGamut(frame.matrices.fwd, rgb2020);
+}
+
+/**
+ * The ProofState an EXPORT renders through. The export shares the preview's
+ * matrices and paper white/black exactly; only the gamut-warning PAINT is
+ * suppressed in the file — the warning is a screen marker (the same category as
+ * the clipping warning), not part of the proofed photograph. Returns the
+ * caller's state object unchanged when the warning is off (no allocation on
+ * the common path).
+ */
+export function exportProofOf(s: EditState): ProofState {
+  const p = proofOf(s);
+  return p.gamutWarning ? { ...p, gamutWarning: false } : p;
 }
 
 // ---------------------------------------------------------------------------

@@ -76,9 +76,14 @@ Identical code path (`runChain`) for preview `render()` and `exportRender()`:
    `opts.bypass === true` feeds the SOURCE texture (no geometry, no crop, no
    develop) through this pass only — the true "before" view. In v0.7 this pass
    also carries **soft proofing** (destination matrix, intent, gamut warning,
-   paper simulation), which is bound ONLY for the canvas and for
-   `renderDisplay`; the histogram readback, browser thumbnails and every export
-   pass `proof = null`.
+   paper simulation). Since the proof-consistency fix the proof parameters are
+   resolved by the state-bound `ProofSession` in `optics.ts`, which the canvas
+   draw, the `renderDisplay` probe AND the one-shot/banded export all share:
+   preview, gamut markers and the file bind the same current-space matrices
+   and paper white/black (verified byte-exact in
+   `proof-consistency.selftest.ts`). The gamut-warning paint stays a
+   screen-only marker — `exportProofOf` suppresses `uProofWarn` for the file —
+   and the histogram readback plus browser thumbnails still pass `proof = null`.
 6. **print sharpening** (v0.7, `drawFinish`: `FS_BLUR` x2 + `FS_USM`) — when
    `outputAmount > 0` the display pass renders off-screen (undithered) at the
    output size, is blurred at the radius the print size implies, and is
@@ -506,20 +511,25 @@ Where each block sits and what it is:
   hues while this pass works in Rec.2020: `optics.ts` converts them once
   (sRGB's green sits at 93.5 degrees in Rec.2020), rather than doing a matrix
   round trip per fragment that would have to clip everything outside sRGB.
-- **Soft proofing is a viewing transform and only that.** The display pass
-  converts to the destination's primaries, flags anything outside [0,1],
-  applies the intent (relative = the minimal desaturation toward luma;
-  perceptual = that plus a 6 % pull on every colour so near-boundary
-  relationships survive), converts back to sRGB and optionally maps the result
-  into the paper's white and black. The export path binds `proof = null`, and
-  the harness proves an export is bit-identical with proofing engaged.
+- **Soft proofing is one transform on every path.** The display pass converts
+  to the destination's primaries, flags anything outside [0,1] with the current
+  space's fwd matrix, applies the intent (relative = the minimal desaturation
+  toward luma; perceptual = that plus a 6 % pull on every colour so
+  near-boundary relationships survive), converts back to sRGB and optionally
+  maps the result into the paper's white and black. A single state-bound
+  `ProofSession` in `optics.ts` supplies the matrices/paper to the canvas, the
+  `renderDisplay` probe and the export (one-shot and banded); the export only
+  switches off the flat-grey marker paint. The harness proves preview and
+  export are pixel-exact for the same state and that off returns the baseline.
 
-## Verified behavior, v0.7 (`optics.selftest.ts`, 34/34)
+## Verified behavior, v0.7 (`optics.selftest.ts`)
 
-Run `node web/src/gpu/optics.selftest.ts` (SwiftShader) or with `OPTICS_GL=hw`.
-Every number below is measured through `exportRender` (16-bit, dither-free) or
-through `renderDisplay`, against a synthetic source built by applying the exact
-inverse of the correction under test.
+Run `node web/src/gpu/optics.selftest.ts` (SwiftShader; the driver is
+Windows-compatible and auto-detects Chrome) or with `OPTICS_GL=hw`. The
+focused consistency suite is `node web/src/gpu/proof-consistency.selftest.ts`
+(30 checks, A1-A5). Every number below is measured through `exportRender`
+(16-bit, dither-free) or through `renderDisplay`, against a synthetic source
+built by applying the exact inverse of the correction under test.
 
 - **noise reduction**: variance of a noisy flat field 9.01e-4 / 2.05e-4 ->
   1.22e-4 / 1.92e-5 (x0.127, i.e. 7.9x cleaner) at strength 80, while the
@@ -563,8 +573,14 @@ inverse of the correction under test.
   is painted 128,128,128 on **768/768** of its pixels with **0** false
   positives on the in-gamut neutral beside it; FOGRA39 paper simulation takes
   white 255,255,255 -> 255,235,205 and black 0,0,0 -> 36,32,27 (Dmax 1.75 =
-  1.8 % reflectance); and an export is **bit-identical (max |delta| 0)** with
-  proofing, the gamut warning and paper simulation all on.
+  1.8 % reflectance). The proof-consistency harness
+  (`proof-consistency.selftest.ts`, 30 checks) additionally measures that for
+  all five spaces the `renderDisplay` preview and the 16-bit export agree at
+  **max |delta| 0/255 (100 % exact)**, the banded and one-shot exports are
+  sample-identical, switching proof off returns preview and export to the
+  exact unproofed baseline, a colour that is sRGB-out but Display-P3-in is
+  flagged on 1024/1024 cells under sRGB and 0/1024 under P3 (and repainted on
+  switch back), and a rapid sRGB -> P3 sequence ends on the P3 frame only.
 - **off-toggles**: engaging detail, lens, perspective or colour changes 14k-18k
   components of the render, and switching each back off is bit-identical to the
   render before it was ever engaged.
@@ -743,9 +759,17 @@ say why in the commit.
     the change applied, which is what the alternative — a matrix round trip per
     fragment that clips everything outside sRGB — would have cost far more to
     beat.
-25. **Soft proofing follows the canvas, and `renderDisplay` exists so it can be
-    measured.** The proof lives in the display pass; the only way to read that
-    pass back is `GpuPipelineExt.renderDisplay`, which mirrors the canvas
-    (proof + clipping warning) into an off-screen RGBA8 buffer. `exportRender`
-    and `renderThumbnail` deliberately do not proof, and the harness asserts
-    the export is bit-identical with it engaged.
+25. **Soft proofing is one state-bound binding across preview, markers and
+    export.** The proof lives in the display pass; `GpuPipelineExt.renderDisplay`
+    mirrors the canvas (proof + clipping/gamut warning) into an off-screen
+    RGBA8 buffer so the pass is measurable without a screenshot. Since the
+    consistency fix every proof draw resolves through the pipeline's single
+    `ProofSession` (`optics.ts`), whose lifecycle is bound to the current
+    `ProofState`: off -> inactive frame and no proof branch; enabled in X ->
+    X's shared matrix/paper bundle; X -> Y -> rebind before the draw; off ->
+    on -> rebind the current space. The canvas, `renderDisplay`, `exportRender`
+    and the banded `exportRenderBand` all pass the same session (the export
+    uses `exportProofOf`, which keeps the gamut-warning paint screen-only), so
+    preview and file are pixel-exact for the same state. `renderThumbnail` and
+    the histogram still pass `proof = null`. `proof-consistency.selftest.ts`
+    is the local, browser-driven verification of the A1-A5 guarantees.

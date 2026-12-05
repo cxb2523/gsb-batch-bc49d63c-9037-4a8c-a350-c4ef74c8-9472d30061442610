@@ -385,8 +385,8 @@ function dragSlider(track: StubEl, frac: number): void {
   check(h.patches === 0, 'proof: building and syncing the panel patches nothing');
 
   const stateRow = find(sec, 'lui-out-state-value');
-  check(stateRow !== null && stateRow.textContent.includes('never to an export'),
-    'proof: the panel states that proofing never reaches a file');
+  check(stateRow !== null && stateRow.textContent.includes('preview and export'),
+    'proof: the panel states that preview and export share the proof');
 
   const toggle = find(sec, 'lui-proof-toggle');
   check(toggle !== null, 'proof: the section header carries the proof toggle');

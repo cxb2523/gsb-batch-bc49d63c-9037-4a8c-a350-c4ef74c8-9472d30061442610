@@ -8,7 +8,7 @@
 //   CHROME_BIN overrides the Chrome binary path.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { createReadStream, mkdtempSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,19 +16,59 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(HERE, '..', '..', '..');
-const CDP_PORT = 9412;
+const CDP_PORT = Number(process.env.GPU_CDP_PORT ?? 9412);
 const CHROME = process.env.CHROME_BIN
-  ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  ?? (process.platform === 'win32'
+    ? [
+        'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+        'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+        path.join(process.env.LOCALAPPDATA ?? '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      ].find((c) => { try { return statSync(c).isFile(); } catch { return false; } })
+    : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+
+// Windows Node cannot spawn the POSIX .bin/esbuild shim; run the esbuild JS
+// entry through the current node binary instead.
+const esbuild = (args) => process.platform === 'win32'
+  ? { command: process.execPath, args: [path.join(WEB, 'node_modules', 'esbuild', 'bin', 'esbuild'), ...args] }
+  : { command: path.join(WEB, 'node_modules', '.bin', 'esbuild'), args };
+
+// The agent host redirects the Windows profile; Chrome 136+ refuses CDP on the
+// redirected default data directory unless the real profile env is restored.
+function chromeEnv() {
+  const env = { ...process.env };
+  if (process.platform !== 'win32') return env;
+  const up = String(env.USERPROFILE ?? '');
+  const realProfile = /^[A-Za-z]:\\Users\\[^\\]+$/.test(up)
+    && (() => { try { return statSync(path.join(up, 'AppData', 'Local')).isDirectory(); } catch { return false; } })();
+  if (realProfile) return env;
+  let real = 'C:\\Users\\Administrator';
+  try {
+    const usersDir = path.join(env.SystemDrive ?? 'C:', '\\', 'Users');
+    for (const name of readdirSync(usersDir)) {
+      if (name === 'Public' || name === 'Default' || name.startsWith('Codex')) continue;
+      const cand = path.join(usersDir, name);
+      try {
+        if (statSync(path.join(cand, 'AppData', 'Local', 'Google', 'Chrome')).isDirectory()) { real = cand; break; }
+      } catch { /* skip */ }
+    }
+  } catch { /* fall through */ }
+  env.USERPROFILE = real;
+  env.HOME = real;
+  env.LOCALAPPDATA = path.join(real, 'AppData', 'Local');
+  env.APPDATA = path.join(real, 'AppData', 'Roaming');
+  return env;
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // --- bundle ---------------------------------------------------------------
 
 const tmp = mkdtempSync(path.join(os.tmpdir(), 'lumiere-gpu-selftest-'));
-const bundle = spawnSync(path.join(WEB, 'node_modules', '.bin', 'esbuild'), [
+const bundleCmd = esbuild([
   path.join(HERE, 'entry.ts'), '--bundle', '--format=esm',
   `--outfile=${path.join(tmp, 'bundle.js')}`,
-], { stdio: 'inherit' });
+]);
+const bundle = spawnSync(bundleCmd.command, bundleCmd.args, { stdio: 'inherit' });
 if (bundle.status !== 0) {
   console.error('esbuild bundle failed');
   process.exit(1);
@@ -66,7 +106,7 @@ const chrome = spawn(CHROME, [
   `--remote-debugging-port=${CDP_PORT}`,
   `--user-data-dir=${path.join(tmp, 'profile')}`,
   '--window-size=800,600', 'about:blank',
-], { stdio: 'ignore' });
+], { stdio: 'ignore', env: chromeEnv() });
 
 const getJson = (p) => new Promise((resolve, reject) => {
   http.get({ host: '127.0.0.1', port: CDP_PORT, path: p }, (res) => {

@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "selftest:proof": "node src/gpu/proof-consistency.selftest.ts",
+    "selftest:optics": "node src/gpu/optics.selftest.ts",
+    "selftest:ui:optics": "node src/ui/optics.selftest.ts"
   },
   "devDependencies": {
     "typescript": "^5.6.0",

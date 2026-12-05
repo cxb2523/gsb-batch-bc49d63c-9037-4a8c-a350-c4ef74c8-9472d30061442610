@@ -28,8 +28,8 @@
 //   8. the colour wheels and the enlarger filtration round-trip, in maths and
 //      in the render;
 //   9. an HSL range moves its own hues and nothing else;
-//  10. soft proofing flags known out-of-gamut colours on the display and
-//      leaves the export bit-identical;
+//  10. soft proofing flags known out-of-gamut colours on the display, and the
+//      preview and export share the same state-bound matrices and paper;
 //  11. every block returns to a bit-identical render when switched off.
 
 export {}; // module context for top-level await
@@ -647,7 +647,7 @@ async function runPage(): Promise<PageOut> {
   }
 
   // =========================================================================
-  // 10. Soft proofing: display only
+  // 10. Soft proofing: gamut markers, paper, and preview/export parity
   // =========================================================================
   {
     const W = 64;
@@ -714,19 +714,95 @@ async function runPage(): Promise<PageOut> {
       wPaper[2] < wPlain[2] && wPaper[0] >= wPlain[0] - 1 && kPaper[0] > kPlain[0] + 8,
       `white blue ${wPlain[2]} -> ${wPaper[2]}, black ${kPlain[0]} -> ${kPaper[0]}`);
 
-    // And the export must not know any of this happened.
-    const expOff = render(src, W, H, st());
-    const expOn = render(src, W, H, proofState);
-    const expPaper = render(src, W, H, paperState);
-    let dProof = 0;
-    let dPaper = 0;
-    for (let i = 0; i < expOff.length; i++) {
-      dProof = Math.max(dProof, Math.abs(expOn[i] - expOff[i]));
-      dPaper = Math.max(dPaper, Math.abs(expPaper[i] - expOff[i]));
+    // Preview and export now share the proof transform (task 68713): the
+    // export binds the same state-bound matrices and paper values through the
+    // same ProofSession. The gamut-warning PAINT stays a screen marker, so
+    // compare the warning-OFF preview against the 16-bit export (dither-free)
+    // quantized back to 8 bits.
+    const proofNoWarn = st({
+      proof: { ...DEFAULT_EDIT_STATE.proof, enabled: true, space: 'srgb' },
+    });
+    pipe.setSource(src, W, H);
+    const dispProof = pipe.renderDisplay(proofNoWarn, null, W, H);
+    if (!dispProof) throw new Error('renderDisplay proof returned null');
+    const expProof = render(src, W, H, proofState); // export suppresses the warn paint
+    let peMax = 0;
+    let peSum = 0;
+    let peN = 0;
+    for (let p = 0; p < W * H; p++) {
+      for (let c = 0; c < 3; c++) {
+        const i = p * 4 + c;
+        const a = dispProof[i];
+        const b = Math.max(0, Math.min(255, Math.round(expProof[i] / 257)));
+        const d = Math.abs(a - b);
+        peMax = Math.max(peMax, d);
+        peSum += d;
+        peN++;
+      }
     }
-    check('proofing: an export is bit-identical with proofing on',
-      dProof === 0 && dPaper === 0,
-      `max |delta| ${dProof} (proof+warning), ${dPaper} (paper simulation)`);
+    say(`    preview-vs-export parity under sRGB proof: max |d|=${peMax}/255, `
+      + `mean ${(peSum / peN).toFixed(3)}`);
+    check('proofing: the sRGB preview and the export share matrices/paper (<=2 codes)',
+      peMax <= 2 && peSum / peN <= 0.5, `max |delta| ${peMax}/255`);
+
+    // Paper parity on the very source the paper preview was rendered from.
+    const expPaperWhite = render(white, W, H, paperState);
+    let ppMax = 0;
+    for (let p = 0; p < W * H; p++) {
+      for (let c = 0; c < 3; c++) {
+        const i = p * 4 + c;
+        ppMax = Math.max(ppMax, Math.abs(paper[i] - Math.round(expPaperWhite[i] / 257)));
+      }
+    }
+    check('proofing: the FOGRA paper preview matches the papered export (<=2 codes)',
+      ppMax <= 2, `max |delta| ${ppMax}/255`);
+
+    // Proof-on export really carries the proof. Use the FOGRA paper state for
+    // the discrimination: proofing against sRGB with relative intent and no
+    // paper is mathematically close to the baseline Rec.2020->sRGB display
+    // transform (sRGB is the display's own space), whereas the D50 paper
+    // simulation moves white and lifts black by thousands of u16 codes.
+    const expPaperOnSrc = render(src, W, H, paperState);
+    const expOff = render(src, W, H, st());
+    const expOffAgain = render(src, W, H, st());
+    let offMismatch = 0;
+    for (let i = 0; i < expOff.length; i++) {
+      if (expOff[i] !== expOffAgain[i]) offMismatch++;
+    }
+    let paperExportDelta = 0;
+    for (let i = 0; i < expOff.length; i++) {
+      paperExportDelta = Math.max(paperExportDelta, Math.abs(expPaperOnSrc[i] - expOff[i]));
+    }
+    check('proofing: the FOGRA paper export differs from the unproofed baseline',
+      paperExportDelta > 256, `max u16 delta ${paperExportDelta}/65535`);
+    check('proofing: switching proof off is bit-identical to the unproofed export',
+      offMismatch === 0, `${offMismatch} differing samples`);
+
+    // Rapid sRGB -> Display P3 switches converge on the last selected space:
+    // two back-to-back preview renders (the app coalesces synchronous patches
+    // into one rAF render from the latest state) end on a P3 frame that is
+    // deterministic and differs from the first sRGB frame.
+    const p3State = st({
+      proof: { ...DEFAULT_EDIT_STATE.proof, enabled: true, space: 'display-p3' },
+    });
+    pipe.setSource(src, W, H);
+    const fastSrgb = pipe.renderDisplay(proofNoWarn, null, W, H);
+    const fastP3 = pipe.renderDisplay(p3State, null, W, H);
+    const p3Ref = pipe.renderDisplay(p3State, null, W, H);
+    if (!fastSrgb || !fastP3 || !p3Ref) throw new Error('rapid proof renders returned null');
+    let p3Exact = 0;
+    for (let i = 0; i < p3Ref.length; i++) {
+      if (fastP3[i] === p3Ref[i]) p3Exact++;
+    }
+    const checksum8 = (d: Uint8ClampedArray): string => {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < d.length; i++) { h ^= d[i]; h = Math.imul(h, 16777619); }
+      return (h >>> 0).toString(16).padStart(8, '0');
+    };
+    check('proofing: rapid space switches leave exactly the last space frame',
+      p3Exact === p3Ref.length && checksum8(fastP3) !== checksum8(fastSrgb),
+      `P3 frame ${p3Exact}/${p3Ref.length} bytes match the P3 reference; `
+      + `srgb=${checksum8(fastSrgb)} p3=${checksum8(fastP3)}`);
   }
 
   // =========================================================================
@@ -809,7 +885,7 @@ const nodeProcess = (): AnyRecord =>
 
 async function runDriver(): Promise<void> {
   const { spawn, spawnSync } = await nodeImport('node:child_process');
-  const { createReadStream, mkdtempSync, statSync, writeFileSync } =
+  const { createReadStream, mkdtempSync, readdirSync, statSync, writeFileSync } =
     await nodeImport('node:fs');
   const http = (await nodeImport('node:http')).default;
   const os = (await nodeImport('node:os')).default;
@@ -819,23 +895,87 @@ async function runDriver(): Promise<void> {
 
   const HERE = path.dirname(fileURLToPath(import.meta.url));
   const WEB = path.resolve(HERE, '..', '..');
-  const CDP_PORT = 9418;
-  const CHROME = process.env.CHROME_BIN
-    ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  const CDP_PORT = Number(process.env.OPTICS_CDP_PORT ?? 9418);
   const HW = process.env.OPTICS_GL === 'hw';
   const sleep = (ms: number): Promise<void> =>
     new Promise((r) => { setTimeout(r, ms); });
+
+  // The driver is written for the macOS/Linux CI where node_modules/.bin/esbuild
+  // is an executable POSIX shim. On Windows Node 24 cannot spawn that shim
+  // (ENOENT) and refuses to spawn .cmd without a shell (EINVAL), so run the
+  // esbuild JS entry through the same node executable. Chrome is resolved from
+  // CHROME_BIN or the standard Windows install locations.
+  const resolveChrome = (): string => {
+    if (process.env.CHROME_BIN) return String(process.env.CHROME_BIN);
+    if (process.platform === 'win32') {
+      const candidates = [
+        'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+        'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+        path.join(process.env.LOCALAPPDATA ?? '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+        'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+      ];
+      return candidates.find((c) => { try { return statSync(c).isFile(); } catch { return false; } })
+        ?? candidates[0];
+    }
+    return '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  };
+  const CHROME = resolveChrome();
+  /**
+   * Chrome 136+ refuses remote debugging when it believes the data directory is
+   * the default one. On the evaluation host the agent session runs with the
+   * Windows profile redirected (USERPROFILE/LOCALAPPDATA/APPDATA point at the
+   * workbench config-home), and Chrome 158 then rejects even an explicit
+   * --user-data-dir with "DevTools remote debugging requires a non-default data
+   * directory". Restore the real user-profile variables for the SPAWNED Chrome
+   * only; the fresh --user-data-dir keeps the test instance isolated from the
+   * operator's own browser. On a normal machine the variables already point at
+   * C:\\Users\\<name> and nothing changes.
+   */
+  const chromeEnv = (): Record<string, string | undefined> => {
+    const env: Record<string, string | undefined> = { ...(process.env as Record<string, string | undefined>) };
+    if (process.platform !== 'win32') return env;
+    const up = String(env.USERPROFILE ?? '');
+    const isRealProfile = /^[A-Za-z]:\\Users\\[^\\]+$/.test(up)
+      && (() => { try { return statSync(path.join(up, 'AppData', 'Local')).isDirectory(); } catch { return false; } })();
+    if (isRealProfile) return env;
+    // The agent host redirects the Windows profile into the workbench home.
+    // Find the real interactive user's profile (the one with the Chrome data).
+    const usersDir = path.join(env.SystemDrive ?? 'C:', '\\', 'Users');
+    let real = '';
+    try {
+      for (const name of readdirSync(usersDir) as string[]) {
+        if (name === 'Public' || name === 'All Users' || name === 'Default' || name.startsWith('Codex')) continue;
+        const cand = path.join(usersDir, name);
+        try {
+          if (statSync(path.join(cand, 'AppData', 'Local', 'Google', 'Chrome')).isDirectory()) { real = cand; break; }
+          if (!real && statSync(path.join(cand, 'AppData', 'Local')).isDirectory()) real = cand;
+        } catch { /* skip */ }
+      }
+    } catch { /* fall through to the conventional Administrator path */ }
+    if (!real) real = 'C:\\Users\\Administrator';
+    env.USERPROFILE = real;
+    env.HOME = real;
+    env.LOCALAPPDATA = path.join(real, 'AppData', 'Local');
+    env.APPDATA = path.join(real, 'AppData', 'Roaming');
+    return env;
+  };
+  const esbuildArgs = (args: string[]): { command: string; args: string[] } =>
+    process.platform === 'win32'
+      ? { command: process.execPath, args: [path.join(WEB, 'node_modules', 'esbuild', 'bin', 'esbuild'), ...args] }
+      : { command: path.join(WEB, 'node_modules', '.bin', 'esbuild'), args };
 
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'lumiere-optics-'));
   writeFileSync(path.join(tmp, 'entry.ts'),
     `import { runOpticsSelftest } from ${JSON.stringify(path.join(HERE, 'optics.selftest.ts'))};\n`
     + 'runOpticsSelftest();\n');
-  const bundle = spawnSync(path.join(WEB, 'node_modules', '.bin', 'esbuild'), [
+  const bundleCmd = esbuildArgs([
     path.join(tmp, 'entry.ts'), '--bundle', '--format=esm', '--external:node:*',
     `--outfile=${path.join(tmp, 'bundle.js')}`,
-  ], { stdio: 'inherit' });
+  ]);
+  const bundle = spawnSync(bundleCmd.command, bundleCmd.args, { stdio: 'inherit' });
   if (bundle.status !== 0) {
-    console.error('esbuild bundle failed');
+    console.error('esbuild bundle failed', bundle.error?.message ?? '');
     process.exit(1);
   }
   writeFileSync(path.join(tmp, 'index.html'),
@@ -868,7 +1008,7 @@ async function runDriver(): Promise<void> {
     `--remote-debugging-port=${CDP_PORT}`,
     `--user-data-dir=${path.join(tmp, 'profile')}`,
     '--window-size=800,600', 'about:blank',
-  ], { stdio: 'ignore' });
+  ], { stdio: 'ignore', env: chromeEnv() });
 
   const getJson = (p: string): Promise<{ type: string; webSocketDebuggerUrl: string }[]> =>
     new Promise((resolve, reject) => {

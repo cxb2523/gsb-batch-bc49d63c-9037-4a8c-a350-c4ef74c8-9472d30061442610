@@ -26,11 +26,11 @@ import {
 import type { ColorParams, DetailParams, LensParams, PerspectiveParams } from './optics';
 import {
   CAPTURE_CLAMP_STOPS, HSL_CENTERS_WORKING, HSL_WIDTH_LEFT, HSL_WIDTH_RIGHT,
-  captureIsInert, detailOf, lensIsInert, newColorParams,
+  PROOF_STATE_OFF, ProofSession, captureIsInert, detailOf, lensIsInert, newColorParams,
   newDetailParams, newLensParams, newPerspectiveParams, noiseIsInert,
   outputAmount, outputRadiusPx, outputSharpenIsInert, perspectiveIsInert,
-  proofMatrices, proofOf, totalRotateDeg, writeColorParams, writeDetailParams,
-  writeLensParams, writePerspectiveParams,
+  proofOf, totalRotateDeg, writeColorParams, writeDetailParams,
+  writeLensParams, writePerspectiveParams, exportProofOf,
 } from './optics';
 import {
   adjustmentIsInert, coverageToBytes, MASK_LIMIT, rasterizeMask, shapeDigest,
@@ -298,6 +298,13 @@ interface BandExportState {
   /** The develop target: the whole frame, rendered once. */
   dev: Target;
   state: EditState;
+  /**
+   * The proof view this export renders: the same enabled-space matrices and
+   * paper as the preview, with the gamut-warning paint suppressed (a marker is
+   * a screen overlay, not a file pixel). Bound once in exportBegin so every
+   * band resolves the identical proof state.
+   */
+  proof: ProofState;
   bitDepth: 8 | 16;
   outW: number;
   outH: number;
@@ -354,10 +361,13 @@ export interface GpuPipelineExt extends GpuPipeline {
    * What the canvas would show, rendered off-screen into an RGBA8 buffer of
    * the requested size (rows top-down, ImageData order).
    *
-   * This is the ONLY way to read the display pass back, and it exists because
-   * soft proofing and the gamut warning live there and nowhere else: they must
-   * be measurable without being exportable. `renderThumbnail` and
-   * `exportRender` deliberately do not proof.
+   * This is the measurement mirror of the canvas display pass: it applies the
+   * same state-bound soft proof (matrices, paper white/black and the gamut
+   * warning) that `render` draws, so proofing and the gamut warning are
+   * measurable without a screenshot. `exportRender` and the banded export
+   * apply the SAME proof matrices and paper values (via the shared
+   * ProofSession); only the gamut-warning paint stays a screen-only marker.
+   * `renderThumbnail` and the histogram readback never proof.
    */
   renderDisplay(
     state: EditState, film: FilmRuntime | null, outW: number, outH: number,
@@ -420,6 +430,14 @@ class Pipeline implements GpuPipelineExt {
   private readonly lensP: LensParams = newLensParams();
   private readonly perspP: PerspectiveParams = newPerspectiveParams();
   private readonly colorP: ColorParams = newColorParams();
+
+  // Soft-proof binding, one per pipeline. The canvas draw, the renderDisplay
+  // preview probe and every export/band draw resolve their proof matrices and
+  // paper values through this SAME state-bound session, so the three paths can
+  // never disagree about the live space. The session reuses one frame and the
+  // per-space matrix bundles are shared immutables: the render loop allocates
+  // no matrix object per frame.
+  private readonly proofSession = new ProofSession();
 
   private readonly vao: WebGLVertexArrayObject;
 
@@ -1057,11 +1075,13 @@ class Pipeline implements GpuPipelineExt {
       // Dither the 8-bit target at 1/255; the 16-bit target stays clean.
       // Print sharpening happens here and nowhere else — its radius is
       // measured against THIS render's pixel dimensions. Soft proofing is
-      // deliberately absent: a proof is a way of looking at a file, never a
-      // thing that gets baked into one.
+      // applied with the SAME state-bound matrices and paper values as the
+      // preview (exportProofOf only suppresses the gamut-warning paint, which
+      // is a screen marker); proofing off resolves to the inactive branch and
+      // this render is the unproofed baseline.
       this.drawFinish(targets, state, final, outW, outH, dev.tex, 0, 0, outW, outH,
         u0 * sx, v0 * sy, uw * sx, vh * sy, opts.bitDepth === 8 ? 1 / 255 : 0,
-        false, false, null, ifmt);
+        false, false, exportProofOf(state), ifmt);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, final.fbo);
       if (opts.bitDepth === 8) {
@@ -1181,7 +1201,7 @@ class Pipeline implements GpuPipelineExt {
     try {
       const dev = this.runChain(targets, srcTex, width, height, state, film);
       this.exp = {
-        targets, srcTex, dev, state, bitDepth: opts.bitDepth,
+        targets, srcTex, dev, state, proof: exportProofOf(state), bitDepth: opts.bitDepth,
         outW, outH, bandRows, bandCount, nextBand: 0,
         sx: dev.lw / dev.w, sy: dev.lh / dev.h,
         u0: crop ? crop.x : 0, v0: crop ? crop.y : 0,
@@ -1233,7 +1253,7 @@ class Pipeline implements GpuPipelineExt {
       s.targets, s.state, s.band, s.outW, vpH, s.dev.tex,
       0, -startRow, s.outW, s.outH,
       s.u0 * s.sx, s.v0 * s.sy, s.uw * s.sx, s.vh * s.sy,
-      s.bitDepth === 8 ? 1 / 255 : 0, false, false, null, ifmt,
+      s.bitDepth === 8 ? 1 / 255 : 0, false, false, s.proof, ifmt,
       startRow, Math.max(s.outW, s.outH),
     );
 
@@ -2061,14 +2081,16 @@ class Pipeline implements GpuPipelineExt {
     u0: number, v0: number, uw: number, vh: number,
     dither: number, toCanvas: boolean,
     // Clipping warning is a viewing aid: only the canvas draw may enable it.
-    // The histogram readback and every export/thumbnail path must leave it off
-    // or the measurement and the exported file would contain the warning
-    // colours instead of the photograph.
+    // The histogram readback and every thumbnail path leave it off or pass
+    // null proof, so a measurement or a thumbnail does not carry overlay
+    // colours.
     clipWarn = false,
-    // Soft proofing is a VIEWING transform (docs/darkroom.md section 7): only
-    // the canvas — and the off-screen probe that mirrors it — ever passes a
-    // non-null proof. The histogram, thumbnails and every export leave it null,
-    // so a proof can never reach a file.
+    // Soft proofing is resolved through the state-bound ProofSession and is
+    // applied by the canvas, the renderDisplay probe AND the export paths:
+    // preview, gamut markers and exported files bind the same matrices and
+    // paper white/black. The export passes exportProofOf(state), which keeps
+    // the gamut-warning PAINT (a screen marker) out of the file. Null means
+    // "unproofed" (histogram/thumbnails).
     proof: ProofState | null = null,
     // Row of the whole output image this framebuffer's row 0 holds (banded
     // export). The dither is a function of the OUTPUT pixel, never of the
@@ -2078,15 +2100,21 @@ class Pipeline implements GpuPipelineExt {
     const gl = this.gl;
     gl.useProgram(this.pDisplay);
     gl.uniform2f(this.loc(this.pDisplay, 'uOrigin'), 0, originY);
-    const proofOn = proof !== null && proof.enabled;
+    // Resolve the proof through the pipeline's state-bound session. A null
+    // argument (histogram readback, thumbnails) and a disabled ProofState both
+    // bind the inactive frame: uProof = 0 and the proof branch in the shader
+    // is skipped, so a switched-off proof can never leave old paper/matrix
+    // uniforms in the draw. An enabled frame always carries the CURRENT
+    // space's shared bundle; switching space rebinds before this draw.
+    const pf = this.proofSession.sync(proof ?? PROOF_STATE_OFF);
     gl.uniform1i(this.loc(this.pDisplay, 'uProof'),
-      !proofOn ? 0 : proof.intent === 'perceptual' ? 2 : 1);
-    if (proofOn) {
-      const pm = proofMatrices(proof.space);
+      !pf.active ? 0 : pf.intent === 'perceptual' ? 2 : 1);
+    if (pf.active && pf.matrices) {
+      const pm = pf.matrices;
       gl.uniformMatrix3fv(this.loc(this.pDisplay, 'uProofM'), true, pm.fwd);
       gl.uniformMatrix3fv(this.loc(this.pDisplay, 'uProofBack'), true, pm.back);
-      gl.uniform1f(this.loc(this.pDisplay, 'uProofWarn'), proof.gamutWarning ? 1 : 0);
-      gl.uniform1f(this.loc(this.pDisplay, 'uProofPaper'), proof.simulatePaper ? 1 : 0);
+      gl.uniform1f(this.loc(this.pDisplay, 'uProofWarn'), pf.gamutWarning ? 1 : 0);
+      gl.uniform1f(this.loc(this.pDisplay, 'uProofPaper'), pf.simulatePaper ? 1 : 0);
       gl.uniform3fv(this.loc(this.pDisplay, 'uPaperW'), pm.paperWhite);
       gl.uniform3fv(this.loc(this.pDisplay, 'uPaperB'), pm.paperBlack);
     }

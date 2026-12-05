@@ -1,18 +1,17 @@
 // "Proof" accordion section (docs/darkroom.md section 7): judging a
 // print-destined file honestly on a screen.
 //
-// Everything this panel controls happens in the DISPLAY pass and nowhere else.
-// A soft proof is a way of looking at a photograph, not a thing that gets
-// baked into one, so the exported file is bit-identical whether proofing is on
-// or off — measured in web/src/gpu/optics.selftest.ts, and stated on the panel
-// so nobody has to wonder.
-//
-// The two CMYK targets are an honest approximation and say so: a browser has
-// no colour-management module, so instead of an ICC transform they are the RGB
-// hull of the characterization data's solid overprints on its paper white,
-// with the black point from the data set's Dmax. That reproduces the gamut
-// boundary and the paper — which is what a soft proof is for — and not ink
-// limits, GCR or dot gain.
+// The proof parameters are resolved by the state-bound ProofSession in
+// gpu/optics.ts and applied by the display pass for BOTH the stage preview and
+// the export (one-shot and banded), so what the panel shows and what the file
+// carries use the same matrices and paper white/black. The gamut-warning paint
+// is a screen marker only — like the clipping warning it is never baked into
+// the exported pixels. The two CMYK targets are an honest approximation and
+// say so: a browser has no colour-management module, so instead of an ICC
+// transform they are the RGB hull of the characterization data's solid
+// overprints on its paper white, with the black point from the data set's
+// Dmax. That reproduces the gamut boundary and the paper — which is what a
+// soft proof is for — and not ink limits, GCR or dot gain.
 import '../styles/optics.css';
 import type { ProofIntent, ProofState, UiHooks } from '../types';
 import { DEFAULT_EDIT_STATE } from '../types';
@@ -35,8 +34,8 @@ Object.assign(HELP, {
     label: 'Soft proof',
     line: 'Shows the photograph as the chosen output can actually reproduce it, '
       + 'on screen, before anything is printed.',
-    physics: 'A viewing transform in the display pass only: an export is '
-      + 'bit-identical with it on or off.',
+    physics: 'The same proof matrices and paper white/black drive the stage '
+      + 'preview and the exported file; the gamut warning is a screen marker.',
   },
   'proof.space': {
     label: 'Output',
@@ -142,7 +141,7 @@ export function buildOutputSection(hooks: UiHooks, deps: Deps): OutputSection {
   const stateRow = el('div', 'lui-out-state');
   stateRow.append(
     el('span', 'lui-out-state-label', 'Applies to'),
-    el('span', 'lui-out-state-value', 'the screen only — never to an export'),
+    el('span', 'lui-out-state-value', 'preview and export — same matrices and paper'),
   );
   sec.body.append(stateRow);
 
