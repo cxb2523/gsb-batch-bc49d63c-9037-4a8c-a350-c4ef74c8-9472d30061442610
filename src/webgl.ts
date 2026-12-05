@@ -44,6 +44,21 @@ import {
 type Source = TexImageSource;
 type Maybe<T> = T | null | undefined;
 
+/**
+ * The handful of canvas members the curl sheet touches. Kept structural so a
+ * test double with its own event handling can stand in for an
+ * `HTMLCanvasElement`; the real element satisfies it as-is.
+ */
+export interface CanvasLike {
+  width: number;
+  height: number;
+  style: CSSStyleDeclaration;
+  className: string;
+  addEventListener(type: "webglcontextlost" | "webglcontextrestored", listener: (event: Event) => void): void;
+  removeEventListener(type: string, listener: (event: Event) => void): void;
+  getContext(contextId: string, attributes?: WebGLContextAttributes): RenderingContext | null;
+}
+
 export interface WebGLFoldOptions {
   /**
    * An image of a page, the way it reads: the book stretches it over the
@@ -164,6 +179,7 @@ uniform float uHasBack;
 uniform vec3 uPaper;
 uniform vec3 uLiftColor;
 uniform float uOrient;
+uniform float uTop;
 uniform float uSpineLeft;
 uniform float uGutter;
 uniform float uShadow;
@@ -178,8 +194,14 @@ vec2 orient(vec2 uv) {
 }
 void main() {
   bool front = vNormal.z >= 0.0;
-  // The far face is read the other way round.
-  vec2 uv = front ? vPage : vec2(1.0 - vPage.x, vPage.y);
+  // The far face is read the other way round. With a vertical spine (left or
+  // right binding) the sheet turns over sideways, so its x runs backwards; a
+  // top-bound book turns upwards and the transposed page flips end over end,
+  // so it is y that runs backwards. Mirroring the wrong axis printed the
+  // turned face upside down after switching bindings.
+  vec2 uv = front
+    ? vPage
+    : (uTop > 0.5 ? vec2(vPage.x, 1.0 - vPage.y) : vec2(1.0 - vPage.x, vPage.y));
   vec4 image = front
     ? (uHasFront > 0.5 ? texture2D(uFront, orient(uv)) : vec4(0.0))
     : (uHasBack > 0.5 ? texture2D(uBack, orient(uv)) : vec4(0.0));
@@ -212,6 +234,14 @@ void main() {
 interface Cached {
   texture: WebGLTexture | null;
   used: number;
+  /**
+   * Whether this page's image call is still outstanding. While pending there
+   * is deliberately no texture, so `draw` treats the face as blank paper. The
+   * flag never decides eviction on its own — a stale in-flight result is
+   * rejected by the loader's identity check instead — but it makes the
+   * cache's state observable and keeps a failed load from looking in flight.
+   */
+  pending: boolean;
 }
 
 function compile(gl: WebGLRenderingContext, type: number, source: string): WebGLShader {
@@ -255,13 +285,20 @@ class CurlSheet implements SheetRenderer {
 
   private readonly doc: Document;
   private readonly options: Required<Omit<WebGLFoldOptions, "texture">> & Pick<WebGLFoldOptions, "texture">;
-  private readonly canvas: HTMLCanvasElement;
+  private readonly canvas: CanvasLike;
   private readonly cast: HTMLDivElement;
   private readonly castBand: HTMLSpanElement;
   private readonly keep: HTMLDivElement;
   private gl: WebGLRenderingContext;
   private program!: WebGLProgram;
-  private buffers!: { vertices: WebGLBuffer; indices: WebGLBuffer; count: number; wide: boolean };
+  private glObjects: {
+    program: WebGLProgram;
+    shaders: WebGLShader[];
+    vertices: WebGLBuffer;
+    indices: WebGLBuffer;
+    count: number;
+    wide: boolean;
+  } | null = null;
   private readonly uniforms = new Map<string, WebGLUniformLocation | null>();
   private readonly cache = new Map<string, Cached>();
   private shading: Shading;
@@ -272,6 +309,7 @@ class CurlSheet implements SheetRenderer {
   private last: SheetFrame | null = null;
   private tick = 0;
   private lost = false;
+  private destroyed = false;
 
   static create(doc: Document, shading: Shading, options: WebGLFoldOptions): CurlSheet | null {
     const canvas = doc.createElement("canvas");
@@ -286,11 +324,28 @@ class CurlSheet implements SheetRenderer {
     }
   }
 
+  /**
+   * Builds a sheet against an explicit (possibly mock) context, for tests of
+   * the texture-cache lifecycle. Not used by the production entry point,
+   * which always acquires its own context.
+   *
+   * @internal
+   */
+  static forTesting(
+    doc: Document,
+    shading: Shading,
+    options: WebGLFoldOptions,
+    gl: WebGLRenderingContext,
+    canvas: CanvasLike,
+  ): CurlSheet {
+    return new CurlSheet(doc, shading, options, canvas, gl);
+  }
+
   private constructor(
     doc: Document,
     shading: Shading,
     options: WebGLFoldOptions,
-    canvas: HTMLCanvasElement,
+    canvas: CanvasLike,
     gl: WebGLRenderingContext,
   ) {
     this.doc = doc;
@@ -339,17 +394,33 @@ class CurlSheet implements SheetRenderer {
     this.turnedSlot = slot();
     keep.append(this.restingSlot, this.turnedSlot);
 
-    this.root.append(keep, this.cast, canvas);
+    // Real callers pass an HTMLCanvasElement (a Node); the structural
+    // CanvasLike type only widens for test doubles, which never get appended
+    // into a live document.
+    this.root.append(keep, this.cast, canvas as unknown as Node);
     this.setup();
 
     canvas.addEventListener("webglcontextlost", (event) => {
       event.preventDefault();
+      // Every GL object dies with the context. Drop the cache without calling
+      // deleteTexture on handles the driver has already reclaimed, and mark
+      // anything still loading so its late result is thrown away.
       this.lost = true;
+      this.uniforms.clear();
+      this.glObjects = null;
+      for (const entry of this.cache.values()) {
+        entry.texture = null;
+        entry.pending = true;
+      }
     });
     canvas.addEventListener("webglcontextrestored", () => {
+      if (this.destroyed) return;
       this.lost = false;
-      this.uniforms.clear();
+      // The old cache holds only dead handles: let it go and build the program
+      // and mesh afresh, then ask for the two faces in view again so their
+      // images are re-uploaded onto the new context.
       this.cache.clear();
+      this.uniforms.clear();
       this.setup();
       this.setFaces(this.pageOf(this.faces.resting), this.pageOf(this.faces.turned), this.spine);
     });
@@ -368,8 +439,11 @@ class CurlSheet implements SheetRenderer {
     const gl = this.gl;
     const program = gl.createProgram();
     if (!program) throw new Error("grabfold/webgl: could not create a program");
-    gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERTEX));
-    gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAGMENT));
+    const shaders = [
+      compile(gl, gl.VERTEX_SHADER, VERTEX),
+      compile(gl, gl.FRAGMENT_SHADER, FRAGMENT),
+    ];
+    for (const shader of shaders) gl.attachShader(program, shader);
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       throw new Error(`grabfold/webgl: ${gl.getProgramInfoLog(program) ?? "link failed"}`);
@@ -399,18 +473,32 @@ class CurlSheet implements SheetRenderer {
         index += 6;
       }
     }
-    const vertexBuffer = gl.createBuffer()!;
+    const vertexBuffer = gl.createBuffer();
+    const indexBuffer = gl.createBuffer();
+    if (!vertexBuffer || !indexBuffer) throw new Error("grabfold/webgl: could not create a buffer");
     gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
-    const indexBuffer = gl.createBuffer()!;
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
     if (wide) gl.getExtension("OES_element_index_uint");
-    this.buffers = { vertices: vertexBuffer, indices: indexBuffer, count: indices.length, wide };
+    this.glObjects = { program, shaders, vertices: vertexBuffer, indices: indexBuffer, count: indices.length, wide };
 
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
+  }
+
+  /** Deletes the program, shaders and mesh of one context generation. */
+  private disposeGL(): void {
+    const gl = this.gl;
+    const objects = this.glObjects;
+    if (objects) {
+      gl.deleteBuffer(objects.vertices);
+      gl.deleteBuffer(objects.indices);
+      for (const shader of objects.shaders) gl.deleteShader(shader);
+      gl.deleteProgram(objects.program);
+    }
+    this.glObjects = null;
   }
 
   private uniform(name: string): WebGLUniformLocation | null {
@@ -430,32 +518,63 @@ class CurlSheet implements SheetRenderer {
   }
 
   setFaces(resting: PageRef | null, turned: PageRef | null, spine: "left" | "right"): void {
+    if (this.destroyed) return;
     this.spine = spine;
     this.faces = { resting: resting ? pageKey(resting) : null, turned: turned ? pageKey(turned) : null };
     for (const page of [resting, turned]) if (page) this.load(page);
   }
 
-  /** Fetches a page's image onto the GPU, once. */
+  /** Whether a page is one of the two faces the leaf is currently showing. */
+  private isCurrent(key: string): boolean {
+    return key === this.faces.resting || key === this.faces.turned;
+  }
+
+  /**
+   * Fetches a page's image onto the GPU, once.
+   *
+   * The work is asynchronous end to end — the source may be a promise, and an
+   * `<img>` inside it may still be loading — so every path back has to prove
+   * its result is still wanted before it touches the cache. The page must
+   * still be a face in view, its cache entry must be the very one this load
+   * created, and the context must be alive and undisposed. Fail any of those
+   * and the image is dropped: writing it now would resurrect an evicted page,
+   * overwrite a different page's slot, or call into a lost/destroyed context.
+   */
   private load(page: PageRef): void {
+    if (this.destroyed || this.lost) return;
     const key = pageKey(page);
     const cached = this.cache.get(key);
     if (cached) {
       cached.used = ++this.tick;
       return;
     }
-    const entry: Cached = { texture: null, used: ++this.tick };
+    const entry: Cached = { texture: null, used: ++this.tick, pending: true };
     this.cache.set(key, entry);
     this.trim();
     const upload = (source: Maybe<Source>) => {
-      if (!source || this.cache.get(key) !== entry || this.lost) return;
+      // Stale on arrival: the turn moved on while the image was in flight,
+      // the entry was evicted and possibly reloaded, the context was lost, or
+      // the sheet has been destroyed. Nothing may be written.
+      if (!source || this.destroyed || this.lost || this.cache.get(key) !== entry) return;
+      if (!this.isCurrent(key)) {
+        // No longer a face in view: abandon the load and free its slot, so a
+        // later turn fetches a fresh image rather than finding a blank page.
+        this.cache.delete(key);
+        return;
+      }
       const gl = this.gl;
       const texture = gl.createTexture();
+      if (!texture) {
+        entry.pending = false;
+        return;
+      }
       gl.bindTexture(gl.TEXTURE_2D, texture);
       try {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
       } catch {
         // A tainted or broken image: the page is drawn as blank paper.
         gl.deleteTexture(texture);
+        entry.pending = false;
         return;
       }
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -463,30 +582,41 @@ class CurlSheet implements SheetRenderer {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       entry.texture = texture;
-      if (this.last && (this.faces.resting === key || this.faces.turned === key)) this.draw(this.last);
+      entry.pending = false;
+      if (this.last && this.isCurrent(key)) this.draw(this.last);
+    };
+    const failed = () => {
+      // A rejected or throwing source: keep the slot as blank paper and mark
+      // the load finished, so the page is never fetched again for this entry.
+      if (this.cache.get(key) === entry) entry.pending = false;
     };
     const ready = (source: Maybe<Source>) => {
-      // An image still loading is uploaded once it has.
+      // An image still loading is uploaded once it has. Its load event may
+      // outlive a context loss or destroy, both of which upload() re-checks.
       if (source && "complete" in source && !(source as HTMLImageElement).complete) {
-        (source as HTMLImageElement).addEventListener("load", () => upload(source), { once: true });
+        const img = source as HTMLImageElement;
+        img.addEventListener("load", () => upload(source), { once: true });
+        // A broken URL must settle the slot as blank paper, not leave it
+        // pending forever where a later turn could never reload it.
+        img.addEventListener("error", failed, { once: true });
       } else upload(source);
     };
     try {
       const result = this.options.texture(page);
       if (result && typeof (result as Promise<unknown>).then === "function") {
-        (result as Promise<Maybe<Source>>).then(ready, () => {});
+        (result as Promise<Maybe<Source>>).then(ready, failed);
       } else ready(result as Maybe<Source>);
     } catch {
-      // No image: blank paper.
+      failed();
     }
   }
 
-  /** Lets go of the images least recently needed. */
+  /** Lets go of the images least recently needed, never the two faces in view. */
   private trim(): void {
     const keep = Math.max(2, this.options.cache);
     if (this.cache.size <= keep) return;
     const oldest = [...this.cache.entries()]
-      .filter(([key]) => key !== this.faces.resting && key !== this.faces.turned)
+      .filter(([key]) => !this.isCurrent(key))
       .sort((a, b) => a[1].used - b[1].used);
     for (const [key, entry] of oldest.slice(0, this.cache.size - keep)) {
       if (entry.texture) this.gl.deleteTexture(entry.texture);
@@ -495,12 +625,17 @@ class CurlSheet implements SheetRenderer {
   }
 
   clear(): void {
-    for (const entry of this.cache.values()) if (entry.texture) this.gl.deleteTexture(entry.texture);
+    if (!this.lost) for (const entry of this.cache.values()) if (entry.texture) this.gl.deleteTexture(entry.texture);
     this.cache.clear();
   }
 
   destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.last = null;
     this.clear();
+    this.disposeGL();
+    this.uniforms.clear();
     this.gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
 
@@ -533,6 +668,7 @@ class CurlSheet implements SheetRenderer {
   }
 
   draw(frame: SheetFrame): void {
+    if (this.destroyed) return;
     this.last = frame;
     const fold = foldGeometry(frame);
     const depth = foldDepth(frame.progress);
@@ -564,7 +700,7 @@ class CurlSheet implements SheetRenderer {
       `linear-gradient(to right, rgba(0,0,0,${dark.toFixed(3)}), rgba(0,0,0,0))`,
     );
 
-    if (this.lost) return;
+    if (this.lost || !this.glObjects) return;
     const gl = this.gl;
     const { width, height, pad } = this.box;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -586,6 +722,7 @@ class CurlSheet implements SheetRenderer {
     gl.uniform3f(this.uniform("uPaper"), ...paper);
     gl.uniform3f(this.uniform("uLiftColor"), ...lift);
     gl.uniform1f(this.uniform("uOrient"), this.orient);
+    gl.uniform1f(this.uniform("uTop"), this.orient >= 1.5 ? 1 : 0);
     gl.uniform1f(this.uniform("uSpineLeft"), frame.spine === "left" ? 1 : 0);
     gl.uniform1f(this.uniform("uGutter"), this.shading.gutter);
     gl.uniform1f(this.uniform("uShadow"), this.shading.shadow);
@@ -593,6 +730,9 @@ class CurlSheet implements SheetRenderer {
     gl.uniform1f(this.uniform("uDepth"), depth);
 
     const bind = (unit: number, name: string, has: string, key: string | null) => {
+      // Only a texture that is genuinely on this context is bound. A missing
+      // or still-loading page binds nothing and is drawn as blank paper
+      // (uHas* = 0), instead of raising a GL error.
       const texture = key ? (this.cache.get(key)?.texture ?? null) : null;
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -602,12 +742,39 @@ class CurlSheet implements SheetRenderer {
     bind(0, "uFront", "uHasFront", this.faces.resting);
     bind(1, "uBack", "uHasBack", this.faces.turned);
 
+    const buffers = this.glObjects;
     const position = gl.getAttribLocation(this.program, "aPage");
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.vertices);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers.vertices);
     gl.enableVertexAttribArray(position);
     gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.indices);
-    gl.drawElements(gl.TRIANGLES, this.buffers.count, this.buffers.wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.indices);
+    gl.drawElements(gl.TRIANGLES, buffers.count, buffers.wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+  }
+
+  /**
+   * A read-only view of the GPU cache, for tests of its lifecycle. The
+   * texture handle is exposed only as a presence flag and an identity token.
+   *
+   * @internal
+   */
+  _cacheSnapshot(): { key: string; hasTexture: boolean; pending: boolean; used: number; token: unknown }[] {
+    return [...this.cache.entries()].map(([key, entry]) => ({
+      key,
+      hasTexture: entry.texture !== null,
+      pending: entry.pending,
+      used: entry.used,
+      token: entry.texture,
+    }));
+  }
+
+  /** @internal */
+  get _destroyed(): boolean {
+    return this.destroyed;
+  }
+
+  /** @internal */
+  get _lost(): boolean {
+    return this.lost;
   }
 }
 
@@ -624,4 +791,21 @@ export function webglFold(options: WebGLFoldOptions): (doc: Document, shading: S
 export function supportsWebGL(doc: Document = document): boolean {
   const canvas = doc.createElement("canvas");
   return Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
+}
+
+/**
+ * Builds a curl sheet against an explicit (possibly mock) document and GL
+ * context, instead of acquiring a context itself. Exposed for unit tests of
+ * the texture-cache lifecycle with a fake WebGL implementation.
+ *
+ * @internal
+ */
+export function createCurlSheet(
+  doc: Document,
+  shading: Shading,
+  options: WebGLFoldOptions,
+  gl: WebGLRenderingContext,
+  canvas: CanvasLike,
+): CurlSheet {
+  return CurlSheet.forTesting(doc, shading, options, gl, canvas);
 }
