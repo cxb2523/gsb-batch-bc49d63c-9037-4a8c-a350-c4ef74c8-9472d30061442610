@@ -1,0 +1,45 @@
+{
+    "compilerOptions": {
+        "baseUrl": ".",
+        "target": "es6",
+        "module": "esnext",
+        "moduleResolution": "node",
+        "lib": [
+            "dom",
+            "dom.iterable",
+            "esnext"
+        ],
+        "allowJs": false,
+        "allowUnusedLabels": false,
+        "skipLibCheck": true,
+        "esModuleInterop": true,
+        "allowSyntheticDefaultImports": true,
+        "strict": true,
+        "forceConsistentCasingInFileNames": true,
+        "isolatedModules": true,
+        "resolveJsonModule": true,
+        "noEmit": false,
+        "jsx": "react-jsx",
+        "sourceMap": true,
+        "noUnusedLocals": true,
+        "noImplicitReturns": false,
+        "noUnusedParameters": false,
+        "noFallthroughCasesInSwitch": true,
+        "experimentalDecorators": true,
+        "strictPropertyInitialization": false,
+        "paths": {
+            "@types": [
+                "packages/library/src/types/types.ts"
+            ],
+            "@props": [
+                "packages/library/src/types/props.ts"
+            ],
+            "@utils/*": [
+                "packages/library/src/utils/*"
+            ],
+            "@constants": [
+                "packages/library/src/constants.ts"
+            ],
+        }
+    },
+}

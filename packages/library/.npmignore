@@ -1,0 +1,13 @@
+# dependencies
+/node_modules
+package-lock.json
+
+# registry
+.npmrc
+
+# build
+tsconfig.json
+webpack.config.ts
+
+# documentation
+/docs

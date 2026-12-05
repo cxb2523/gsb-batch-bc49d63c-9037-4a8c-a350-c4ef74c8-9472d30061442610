@@ -1,0 +1,35 @@
+{
+    "extends": "../../tsconfig.json",
+    "compilerOptions": {
+        "baseUrl": ".",
+        "outDir": "./build",
+        "declaration": true,
+        "declarationDir": "./build",
+        "verbatimModuleSyntax": true,
+        "paths": {
+            "@types": [
+                "src/types/types.ts"
+            ],
+            "@props": [
+                "src/types/props.ts"
+            ],
+            "@utils/*": [
+                "src/utils/*"
+            ],
+            "@constants": [
+                "src/constants.ts"
+            ],
+        }
+    },
+    "ts-node": {
+        // these options are overrides used only by ts-node
+        // same as the --compilerOptions flag and the TS_NODE_COMPILER_OPTIONS environment variable
+        "compilerOptions": {
+            "esm": true,
+            "module": "commonjs",
+        }
+    },
+    "include": [
+        "./src",
+    ],
+}

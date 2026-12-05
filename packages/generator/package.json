@@ -1,0 +1,21 @@
+{
+    "name": "@dvmstudios/reactylon-generator",
+    "type": "module",
+    "private": true,
+    "description": "Internal tool to auto-generate JSX elements.",
+    "scripts": {
+        "start": "nodemon",
+        "build": "bash build.sh",
+        "debug": "node --inspect-brk build/index.js"
+    },
+    "devDependencies": {
+        "@dvmstudios/reactylon-common": "*",
+        "nodemon": "^3.1.3"
+    },
+    "engines": {
+        "node": "^22.11.0 || ^24.11.0 || ^26.13.0",
+        "npm": "^10.9.0 || ^11.6.1"
+    },
+    "author": "Simone De Vittorio",
+    "license": "MIT"
+}

@@ -1,0 +1,55 @@
+{
+    "name": "reactylon",
+    "description": "Workspace for Reactylon framework.",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/simonedevit/reactylon"
+    },
+    "scripts": {
+        "prepare": "husky",
+        "init": "npm ci",
+        "clean": "rm -rf node_modules package-lock.json",
+        "start:common": "npm run start --workspace @dvmstudios/reactylon-common",
+        "start:library": "npm run start --workspace reactylon",
+        "start:generator": "npm run start --workspace @dvmstudios/reactylon-generator",
+        "start": "concurrently \"npm run start:*\"",
+        "build": "npm run build --workspaces"
+    },
+    "keywords": [],
+    "lint-staged": {
+        "*.{ts,tsx}": [
+            "tsc-files --noEmit",
+            "prettier --write"
+        ]
+    },
+    "workspaces": [
+        "./packages/common",
+        "./packages/generator",
+        "./packages/library"
+    ],
+    "devDependencies": {
+        "@babylonjs/gui": "9.0.0",
+        "@commitlint/cli": "^19.2.1",
+        "@commitlint/config-conventional": "^19.1.0",
+        "concurrently": "^8.2.1",
+        "husky": "^9.0.11",
+        "lint-staged": "^15.2.2",
+        "prettier": "3.2.5",
+        "tsc-files": "^1.1.4",
+        "typescript": "^5.4.5"
+    },
+    "overrides": {
+        "nodemon": {
+            "minimatch": "^11.0.1"
+        },
+        "sockjs": {
+            "uuid": "^11.1.1"
+        }
+    },
+    "engines": {
+        "node": "^22.11.0 || ^24.11.0 || ^26.13.0",
+        "npm": "^10.9.0 || ^11.6.1"
+    },
+    "author": "Simone De Vittorio",
+    "license": "MIT"
+}
