@@ -78,30 +78,47 @@ A final compute shader dispatches $N-1$ threads (one for each internal node of t
 
 ### `BVHBuilder.build(splats)`
 Builds the Linear Bounding Volume Hierarchy from a GPU buffer of splat centers.
+The resolved result carries the tree buffer, the sorted-index permutation
+(`sortedIndices[orderedPosition] = originalSplatIndex`) and the splat count.
+The returned index buffer is owned by the caller and is not destroyed by the
+builder; all scratch buffers are released once the GPU finishes the build.
 ```typescript
-const bvhTreeBuffer = await builder.build({
+const { treeBuffer, sortedIndicesBuffer, numSplats } = await builder.build({
   centerBuffer: splatCentersBuffer,
   count: numSplats,
   boundsBuffer: sceneBoundsBuffer
 });
 ```
 
-### `BVHBuilder.query(ray)`
-Performs a fast GPU-accelerated ray intersection against the BVH.
+### `BVHBuilder.query(ray, splatPositions, sortedIndices?)`
+Performs a fast GPU-accelerated ray intersection against the BVH. When the
+sorted-index mapping is supplied, `splatIndex` in the hit refers to the
+original (pre-sort) splat index. Omitting the mapping keeps the legacy
+positional behavior.
 ```typescript
-const hit = await builder.query({
-  origin: Float32Array.from([0, 0, 0]),
-  direction: Float32Array.from([0, 0, -1])
-});
+const hit = await builder.query(
+  {
+    origin: Float32Array.from([0, 0, 0]),
+    direction: Float32Array.from([0, 0, -1])
+  },
+  sortedSplatPositions,
+  sortedIndices
+);
 ```
 
-### `BVHBuilder.frustumCull(camera)`
-Traverses the BVH to return a tight list of visible splats.
+### `BVHBuilder.frustumCull(camera, splatPositions?, sortedIndices?)`
+Traverses the BVH to return a tight list of visible splats. With a mapping the
+returned indices are original splat indices; without one they are traversal
+positions.
 ```typescript
-const visibleSplats = await builder.frustumCull({
-  projectionMatrix: camera.projectionMatrix,
-  viewMatrix: camera.viewMatrix
-});
+const visibleSplats = await builder.frustumCull(
+  {
+    projectionMatrix: camera.projectionMatrix,
+    viewMatrix: camera.viewMatrix
+  },
+  sortedSplatPositions,
+  sortedIndices
+);
 ```
 
 
@@ -115,7 +132,7 @@ import { BVHBuilder, SplatRaycaster } from 'splat-bvh-core';
 
 // 1. Build the tree on the GPU
 const builder = new BVHBuilder(device);
-const bvhBuffer = await builder.build({
+const { treeBuffer: bvhBuffer, sortedIndicesBuffer } = await builder.build({
   centerBuffer: mySplatCenters,
   count: 5_000_000,
   boundsBuffer: mySceneBounds
@@ -127,10 +144,14 @@ const threeRaycaster = new THREE.Raycaster();
 
 // 3. Hook into standard Three.js events
 window.addEventListener('click', async (event) => {
-  const hit = await raycaster.intersectRay({
-    origin: new Float32Array(threeRaycaster.ray.origin.toArray()),
-    direction: new Float32Array(threeRaycaster.ray.direction.toArray())
-  });
+  const hit = await raycaster.intersectRay(
+    {
+      origin: new Float32Array(threeRaycaster.ray.origin.toArray()),
+      direction: new Float32Array(threeRaycaster.ray.direction.toArray())
+    },
+    sortedSplatPositions,
+    sortedIndices // read back from sortedIndicesBuffer; maps hits to original splat indices
+  );
   if (hit) console.log('Hit splat:', hit.splatIndex);
 });
 ```
@@ -153,10 +174,12 @@ const numSplats = 5_000_000;
 const builder = new BVHBuilder(device, { debug: true });
 
 // Triggers the Morton -> Sort -> Build pipeline.
-// Returns a GPUBuffer containing the structured binary tree.
-const bvhTreeBuffer = await builder.buildHierarchy(
-  splatCentersBuffer, 
-  numSplats, 
+// Returns the structured binary tree, the sorted-index permutation and the
+// splat count. Scratch buffers are destroyed after GPU completion; the two
+// returned buffers remain owned by the caller.
+const { treeBuffer: bvhTreeBuffer, sortedIndicesBuffer, numSplats } = await builder.buildHierarchy(
+  splatCentersBuffer,
+  numSplats,
   sceneBoundsBuffer
 );
 ```

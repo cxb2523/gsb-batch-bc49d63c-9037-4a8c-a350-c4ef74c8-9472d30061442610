@@ -52,7 +52,24 @@ export class SplatRaycaster {
     return tmin >= 0 ? tmin : (tmax >= 0 ? tmax : null);
   }
 
-  public async intersectRay(ray: Ray, splatPositions?: Float32Array): Promise<RaycastHit | null> {
+  /**
+   * Intersects a ray against every splat bounding volume.
+   *
+   * @param ray             Ray to trace.
+   * @param splatPositions  Splat centers, laid out as consecutive `[x, y, z]`
+   *                        triples in traversal (sorted) order.
+   * @param sortedIndices   Optional permutation produced by the BVH build:
+   *                        `sortedIndices[orderedPosition] = originalSplatIndex`.
+   *                        When supplied, every reported `splatIndex` is mapped
+   *                        back to the original (pre-sort) splat index. When
+   *                        omitted, traversal positions are returned directly,
+   *                        preserving the original positional behavior.
+   */
+  public async intersectRay(
+    ray: Ray,
+    splatPositions?: Float32Array,
+    sortedIndices?: Uint32Array
+  ): Promise<RaycastHit | null> {
     if (!splatPositions || splatPositions.length === 0) {
       return null;
     }
@@ -75,7 +92,9 @@ export class SplatRaycaster {
 
       if (dist !== null && dist < closestDist) {
         closestDist = dist;
-        hitIndex = i;
+        // Restore the original splat index from the sort permutation; fall
+        // back to the traversal position when no mapping was provided.
+        hitIndex = sortedIndices ? sortedIndices[i] : i;
       }
     }
 

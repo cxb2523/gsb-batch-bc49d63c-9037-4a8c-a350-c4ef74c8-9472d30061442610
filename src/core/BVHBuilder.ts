@@ -1,4 +1,4 @@
-import { BVHOptions, BVHNode } from './types';
+import { BVHOptions, BVHNode, BVHBuildResult } from './types';
 import { mortonShader } from '../shaders/morton.wgsl';
 import { radixSortShader } from '../shaders/radixSort.wgsl';
 import { bvhBuildShader } from '../shaders/bvhBuild.wgsl';
@@ -46,7 +46,7 @@ export class BVHBuilder {
     });
   }
 
-  public async buildHierarchy(splatCenterBuffer: GPUBuffer, numSplats: number, boundsBuffer: GPUBuffer): Promise<GPUBuffer> {
+  public async buildHierarchy(splatCenterBuffer: GPUBuffer, numSplats: number, boundsBuffer: GPUBuffer): Promise<BVHBuildResult> {
     if (!Number.isInteger(numSplats) || numSplats <= 0) {
       throw new RangeError(`Invalid splat count: ${numSplats}. Expected positive integer.`);
     }
@@ -142,8 +142,13 @@ export class BVHBuilder {
       }
     }
     
+    // The sorting network ping-pongs between the two buffer pairs on every
+    // pass. After the final pass the current *input* buffers hold the ordered
+    // data, so both the Morton codes and their companion indices must be read
+    // from there — the keys and the permutation are swapped together.
     const finalSortedMortonBuffer = currentInMorton;
-    
+    const finalSortedIndicesBuffer = currentInIndices;
+
     const bvhBindGroup = this.device.createBindGroup({
       layout: this.bvhPipeline.getBindGroupLayout(0),
       entries: [
@@ -163,28 +168,39 @@ export class BVHBuilder {
     if (typeof (this.device.queue as any).onSubmittedWorkDone === 'function') {
       await (this.device.queue as any).onSubmittedWorkDone();
     }
-    
-    // Safely cleanup temporary GPU buffers without throwing ReferenceError
-    mortonBuffer?.destroy?.();
-    indicesBuffer?.destroy?.();
-    mortonOutBuffer?.destroy?.();
-    indicesOutBuffer?.destroy?.();
-    stepUniformsBuffer?.destroy?.();
-    
-    return bvhNodesBuffer;
+
+    // Only release scratch buffers once the GPU has finished consuming them.
+    // The buffers that back the returned result (the BVH node buffer and the
+    // sorted index permutation) are handed to the caller and must stay alive.
+    const scratchMortonBuffers = [mortonBuffer, mortonOutBuffer].filter(
+      (buffer) => buffer !== finalSortedMortonBuffer
+    );
+    const scratchIndexBuffers = [indicesBuffer, indicesOutBuffer].filter(
+      (buffer) => buffer !== finalSortedIndicesBuffer
+    );
+    for (const buffer of [...scratchMortonBuffers, ...scratchIndexBuffers, stepUniformsBuffer]) {
+      buffer?.destroy?.();
+    }
+
+    return {
+      treeBuffer: bvhNodesBuffer,
+      sortedIndicesBuffer: finalSortedIndicesBuffer,
+      numSplats
+    };
   }
 
-  public async build(splats: { centerBuffer: GPUBuffer, count: number, boundsBuffer: GPUBuffer }): Promise<GPUBuffer> {
+  public async build(splats: { centerBuffer: GPUBuffer, count: number, boundsBuffer: GPUBuffer }): Promise<BVHBuildResult> {
     return this.buildHierarchy(splats.centerBuffer, splats.count, splats.boundsBuffer);
   }
 
-  public async query(ray: Ray, splatPositions?: Float32Array): Promise<RaycastHit | null> {
-    return this.raycaster.intersectRay(ray, splatPositions);
+  public async query(ray: Ray, splatPositions?: Float32Array, sortedIndices?: Uint32Array): Promise<RaycastHit | null> {
+    return this.raycaster.intersectRay(ray, splatPositions, sortedIndices);
   }
 
   public async frustumCull(
     camera: { projectionMatrix: Float32Array; viewMatrix: Float32Array },
-    splatPositions?: Float32Array
+    splatPositions?: Float32Array,
+    sortedIndices?: Uint32Array
   ): Promise<Uint32Array> {
     if (!splatPositions || splatPositions.length === 0) {
       return new Uint32Array(0);
@@ -197,13 +213,16 @@ export class BVHBuilder {
       const x = splatPositions[i * 3];
       const y = splatPositions[i * 3 + 1];
       const z = splatPositions[i * 3 + 2];
-      
+
       // Transform by viewMatrix (assuming row-major 4x4)
       const vz = camera.viewMatrix[2] * x + camera.viewMatrix[6] * y + camera.viewMatrix[10] * z + camera.viewMatrix[14];
-      
+
       // Near and far plane test
       if (vz < 0.1 && vz > -1000.0) {
-        visible.push(i);
+        // `i` is a position within the sorted traversal order; the permutation
+        // maps it back to the original splat index. Without a mapping the
+        // traversal order is the original order, so push the position directly.
+        visible.push(sortedIndices ? sortedIndices[i] : i);
       }
     }
 

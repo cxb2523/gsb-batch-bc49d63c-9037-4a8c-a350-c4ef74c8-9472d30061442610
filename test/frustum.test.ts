@@ -43,4 +43,37 @@ describe('Frustum Culling', () => {
     expect(visibleIndices.length).toBe(1);
     expect(visibleIndices[0]).toBe(0);
   });
+
+  it('returns original splat indices when a sorted-index mapping is provided', async () => {
+    // Traversal (sorted) order holds the splats in a different sequence than
+    // the original data:
+    //   traversal 0 -> original splat 2 (z = -2000, culled)
+    //   traversal 1 -> original splat 0 (z = -5, visible)
+    //   traversal 2 -> original splat 3 (z = -50, visible)
+    //   traversal 3 -> original splat 1 (z = 10, culled)
+    const sortedPositions = new Float32Array([
+      0, 0, -2000,
+      0, 0, -5,
+      0, 0, -50,
+      0, 0, 10
+    ]);
+    const sortedIndices = new Uint32Array([2, 0, 3, 1]);
+
+    const visibleIndices = await builder.frustumCull(camera, sortedPositions, sortedIndices);
+    expect(Array.from(visibleIndices)).toEqual([0, 3]);
+  });
+
+  it('keeps returning traversal positions when the mapping is omitted', async () => {
+    // Same ordered positions as the previous test, but without a mapping the
+    // legacy behavior reports the positions of the traversal directly.
+    const sortedPositions = new Float32Array([
+      0, 0, -2000,
+      0, 0, -5,
+      0, 0, -50,
+      0, 0, 10
+    ]);
+
+    const visibleIndices = await builder.frustumCull(camera, sortedPositions);
+    expect(Array.from(visibleIndices)).toEqual([1, 2]);
+  });
 });
